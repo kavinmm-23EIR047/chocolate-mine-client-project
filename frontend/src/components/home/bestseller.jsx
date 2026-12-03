@@ -5,6 +5,7 @@ import { Star, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useGetProductsQuery } from '../../product/productApi';
 import ProductCard from '../../product/ProductCard';
 import { CardSkeleton } from '../ui/Skeleton';
+import { compareChristmasFirst } from '../../utils/productSort';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 16 },
@@ -32,34 +33,7 @@ const Bestseller = ({ location }) => {
     limit: 100,
   });
 
-  const CHOCO_KEYWORDS = ['choco', 'chocolate', 'truffle', 'fudge', 'oreo', 'brownie', 'nutella', 'ferrero', 'cocoa', 'mud', 'dark', 'black forest'];
-
-  const isChocoProduct = (p) => {
-    if (!p) return false;
-    const name = (p.name || '').toLowerCase();
-    const desc = (p.description || '').toLowerCase();
-    const sub = (p.subCategory || '').toLowerCase();
-    let cats = [];
-    if (Array.isArray(p.category)) cats = p.category;
-    else if (typeof p.category === 'string') cats = [p.category];
-    const catStr = cats.join(' ').toLowerCase();
-    
-    let flavoursStr = '';
-    if (Array.isArray(p.flavours)) {
-      flavoursStr = p.flavours.map(f => f.name || '').join(' ').toLowerCase();
-    }
-
-    const combinedText = `${name} ${sub} ${catStr} ${desc} ${flavoursStr}`;
-    return CHOCO_KEYWORDS.some(keyword => combinedText.includes(keyword));
-  };
-
-  const products = [...((productRes?.data || []).filter(p => p.bestseller === true))].sort((a, b) => {
-    const aIsChoco = isChocoProduct(a);
-    const bIsChoco = isChocoProduct(b);
-    if (aIsChoco && !bIsChoco) return -1;
-    if (!aIsChoco && bIsChoco) return 1;
-    return 0;
-  });
+  const products = [...((productRes?.data || []).filter(p => p.bestseller === true))].sort(compareChristmasFirst);
 
   const handleScroll = useCallback(() => {
     if (sliderRef.current && !isDraggingTrack) {

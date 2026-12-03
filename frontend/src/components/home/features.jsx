@@ -5,6 +5,7 @@ import { Sparkles, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useGetProductsQuery } from '../../product/productApi';
 import ProductCard from '../../product/ProductCard';
 import { CardSkeleton } from '../ui/Skeleton';
+import { compareChristmasFirst } from '../../utils/productSort';
 
 const fadeUp = {
   hidden: { opacity: 0, y: 16 },
@@ -27,24 +28,12 @@ const Features = ({ location }) => {
   const [scrollLeftPos, setScrollLeftPos] = useState(0);
 
   const { data: productRes, isLoading } = useGetProductsQuery({
-    category: 'special cakes',
+    category: 'christmas,special cakes',
     location,
-    limit: 12,
+    limit: 50,
   });
 
-  const products = [...(productRes?.data || [])].sort((a, b) => {
-    const isChoco = (p) => {
-      if (p.name?.toLowerCase().includes('choco')) return true;
-      if (p.category && p.category.some(c => c.toLowerCase().includes('choco'))) return true;
-      if (p.subCategory?.toLowerCase().includes('choco')) return true;
-      return false;
-    };
-    const aIsChoco = isChoco(a);
-    const bIsChoco = isChoco(b);
-    if (aIsChoco && !bIsChoco) return -1;
-    if (!aIsChoco && bIsChoco) return 1;
-    return 0;
-  });
+  const products = [...(productRes?.data || [])].sort(compareChristmasFirst);
 
   const handleScroll = useCallback(() => {
     if (sliderRef.current && !isDraggingTrack) {

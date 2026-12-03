@@ -105,6 +105,10 @@ const computePricing = async ({ cartItems, addressLat, addressLng, pincode, disc
       isDelivery
     });
   } catch (error) {
+    console.error('❌ Delivery route/geo calculation failed:', error.message, { addressLat, addressLng, pincode });
+    if (error.statusCode === 400) {
+      throw new AppError(error.message, 400);
+    }
     throw new AppError('Unable to calculate the delivery route. Please try again.', 503);
   }
 

@@ -6,10 +6,27 @@
 const SHOP_LAT = Number(process.env.SHOP_LAT ?? 11.004650612472016);
 const SHOP_LNG = Number(process.env.SHOP_LNG ?? 76.9752329387344);
 const MAX_DELIVERY_RADIUS_KM = Number(process.env.DELIVERY_RADIUS_KM ?? 30);
+const GEO_USER_AGENT = 'TheChocolateMine/1.0 (+https://thechocolatemine.in)';
 const reverseGeocodeCache = new Map();
 const pendingReverseGeocodes = new Map();
+const routeDistanceCache = new Map();
+const pendingRouteLookups = new Map();
 let reverseGeocodeQueue = Promise.resolve();
 let lastReverseGeocodeAt = 0;
+
+// Approximate Coimbatore district bounds to catch clearly out-of-region pins instantly
+const isWithinCoimbatoreBounds = (lat, lng) => {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  return (
+    Number.isFinite(nLat) &&
+    Number.isFinite(nLng) &&
+    nLat >= 10.65 &&
+    nLat <= 11.45 &&
+    nLng >= 76.6 &&
+    nLng <= 77.35
+  );
+};
 
 // Comprehensive database of Coimbatore district postal codes with centroid coordinates
 const COIMBATORE_PINCODES = {
@@ -93,32 +110,85 @@ const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
 const calculateDrivingDistanceKm = async (lat, lng, shopLat = SHOP_LAT, shopLng = SHOP_LNG) => {
   const targetLat = Number(lat);
   const targetLng = Number(lng);
-  if (!Number.isFinite(targetLat) || !Number.isFinite(targetLng)) {
-    throw new Error('A valid delivery location is required.');
+  if (!Number.isFinite(targetLat) || !Number.isFinite(targetLng) || targetLat === 0 || targetLng === 0) {
+    const err = new Error('A valid delivery location is required.');
+    err.statusCode = 400;
+    throw err;
   }
 
-  if (targetLat === Number(shopLat) && targetLng === Number(shopLng)) return 0;
+  const straightLineKm = calculateDistanceKm(shopLat, shopLng, targetLat, targetLng);
+  if (straightLineKm === 0) return 0;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
+  const cacheKey = `${Number(shopLat).toFixed(5)},${Number(shopLng).toFixed(5)}->${targetLat.toFixed(5)},${targetLng.toFixed(5)}`;
+  const cached = routeDistanceCache.get(cacheKey);
+  if (cached && Date.now() - cached.checkedAt < 24 * 60 * 60 * 1000) {
+    return cached.distanceKm;
+  }
+  if (pendingRouteLookups.has(cacheKey)) {
+    return pendingRouteLookups.get(cacheKey);
+  }
+
+  const lookup = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    let distanceKm;
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${shopLng},${shopLat};${targetLng},${targetLat}?overview=false&steps=false`;
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: { 'User-Agent': GEO_USER_AGENT }
+      });
+      if (!response.ok) {
+        throw new Error(`OSRM HTTP ${response.status}`);
+      }
+      const data = await response.json();
+      const meters = data?.code === 'Ok' ? Number(data.routes?.[0]?.distance) : NaN;
+      if (!Number.isFinite(meters) || meters < 0) {
+        throw new Error(`OSRM invalid route payload (${data?.code || 'unknown'})`);
+      }
+      distanceKm = meters / 1000;
+    } catch (err) {
+      // Cloud hosts like Render often hit OSRM rate limits/timeouts; fall back to road-factored Haversine
+      console.warn(`⚠️ OSRM route lookup fallback to Haversine (${err.message})`);
+      distanceKm = Math.round(straightLineKm * 1.25 * 100) / 100;
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    routeDistanceCache.set(cacheKey, { distanceKm, checkedAt: Date.now() });
+    if (routeDistanceCache.size > 500) {
+      const oldestKey = routeDistanceCache.keys().next().value;
+      routeDistanceCache.delete(oldestKey);
+    }
+    return distanceKm;
+  })();
+
+  pendingRouteLookups.set(cacheKey, lookup);
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${shopLng},${shopLat};${targetLng},${targetLat}?overview=false&steps=false`;
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error('Route lookup failed.');
-    const data = await response.json();
-    const meters = data?.code === 'Ok' ? Number(data.routes?.[0]?.distance) : NaN;
-    if (!Number.isFinite(meters) || meters < 0) throw new Error('No drivable route was found.');
-    return meters / 1000;
+    return await lookup;
   } finally {
-    clearTimeout(timeout);
+    pendingRouteLookups.delete(cacheKey);
   }
 };
 
-const isInsideCoimbatore = async (lat, lng) => {
-  const cacheKey = `${Number(lat).toFixed(5)},${Number(lng).toFixed(5)}`;
+const isInsideCoimbatore = async (lat, lng, pincode = '') => {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  if (!isWithinCoimbatoreBounds(nLat, nLng)) {
+    return false;
+  }
+
+  const cacheKey = `${nLat.toFixed(5)},${nLng.toFixed(5)}`;
   const cached = reverseGeocodeCache.get(cacheKey);
   if (cached && Date.now() - cached.checkedAt < 24 * 60 * 60 * 1000) return cached.isInside;
   if (pendingReverseGeocodes.has(cacheKey)) return pendingReverseGeocodes.get(cacheKey);
+
+  const cleanPin = String(pincode || '').trim().replace(/\D/g, '').slice(0, 6);
+  const straightLineKm = calculateDistanceKm(SHOP_LAT, SHOP_LNG, nLat, nLng);
+  const localFallbackInside =
+    Boolean(resolvePincode(cleanPin)) ||
+    (cleanPin.startsWith('641') && straightLineKm <= MAX_DELIVERY_RADIUS_KM) ||
+    straightLineKm <= MAX_DELIVERY_RADIUS_KM;
 
   const lookup = reverseGeocodeQueue.then(async () => {
     const waitMs = Math.max(0, 1000 - (Date.now() - lastReverseGeocodeAt));
@@ -126,14 +196,16 @@ const isInsideCoimbatore = async (lat, lng) => {
     lastReverseGeocodeAt = Date.now();
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    const timeout = setTimeout(() => controller.abort(), 5000);
     try {
-      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`;
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(nLat)}&lon=${encodeURIComponent(nLng)}`;
       const response = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'TheChocolateMineDelivery/1.0' }
+        headers: { 'User-Agent': GEO_USER_AGENT }
       });
-      if (!response.ok) throw new Error('Coimbatore location verification failed.');
+      if (!response.ok) {
+        throw new Error(`Nominatim HTTP ${response.status}`);
+      }
       const data = await response.json();
       const isInside = (data?.display_name || '').toLowerCase().includes('coimbatore');
       reverseGeocodeCache.set(cacheKey, { isInside, checkedAt: Date.now() });
@@ -142,6 +214,11 @@ const isInsideCoimbatore = async (lat, lng) => {
         reverseGeocodeCache.delete(oldestKey);
       }
       return isInside;
+    } catch (err) {
+      // OpenStreetMap Nominatim frequently rate-limits or blocks shared cloud IPs (403/429/timeout).
+      // Use local bounds + 30km Coimbatore radius fallback instead of failing checkout with 503.
+      console.warn(`⚠️ Nominatim verification fallback used (${err.message})`);
+      return localFallbackInside;
     } finally {
       clearTimeout(timeout);
     }
@@ -232,7 +309,7 @@ const resolveDeliveryCoordinates = async ({
   let isCoimbatore = true;
   if (isDelivery) {
     finalDistance = await calculateDrivingDistanceKm(targetLat, targetLng, shopLat, shopLng);
-    isCoimbatore = await isInsideCoimbatore(targetLat, targetLng);
+    isCoimbatore = await isInsideCoimbatore(targetLat, targetLng, cleanPin);
   }
   // Rate: ₹10 per km rounded to nearest integer
   const deliveryCharge = isDelivery && finalDistance > 0

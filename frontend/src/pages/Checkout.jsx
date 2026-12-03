@@ -1050,7 +1050,8 @@ const Checkout = () => {
           couponCode: couponCodeForApi,
           notes: notesMerged || undefined,
           cakeMessage: cakeMessage || undefined,
-        }
+        },
+        { timeout: 60000 }
       );
 
       const { razorpayOrder, orderId, orderNumber } = res.data.data;
@@ -1101,15 +1102,14 @@ const Checkout = () => {
         image: "https://upload.wikimedia.org/wikipedia/commons/8/89/Razorpay_logo.svg",
         order_id: razorpayOrder.id,
         handler: async (response) => {
-          try {
-            setLoading(true);
-            setLoaderText("Verifying payment...");
-            await api.post("/payment/verify", {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              orderId,
-            });
+          const verifyPayload = {
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+            orderId,
+          };
+
+          const finishOrderSuccess = () => {
             if (!directItem) dispatch(clearCart());
             clearCustomCakeRequest();
             setCustomCakeRequest(null);
@@ -1118,16 +1118,56 @@ const Checkout = () => {
             isProcessingPayment.current = false;
             toast.success("Payment successful! 🎉");
             navigate("/order-success", { state: { orderId } });
+          };
+
+          try {
+            setLoading(true);
+            setLoaderText("Verifying payment...");
+
+            let lastErr = null;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              try {
+                await api.post("/payment/verify", verifyPayload, { timeout: 60000 });
+                finishOrderSuccess();
+                return;
+              } catch (err) {
+                lastErr = err;
+                const status = err?.status || err?.response?.status;
+                // Do not retry deterministic 4xx client/signature rejections
+                if (status && status >= 400 && status < 500) {
+                  throw err;
+                }
+                if (attempt < 2) {
+                  await new Promise((r) => setTimeout(r, 2000));
+                }
+              }
+            }
+
+            // Fallback check in case webhook reconciled payment while verify timed out on Render
+            try {
+              const statusRes = await api.get(`/payment/status/${orderId}`, { timeout: 30000 });
+              if (statusRes.data?.paymentStatus === 'paid') {
+                finishOrderSuccess();
+                return;
+              }
+            } catch {
+              // ignore status fallback errors and show primary error
+            }
+            throw lastErr;
           } catch (e) {
             setLoading(false);
             isProcessingPayment.current = false;
-            toast.error(e?.response?.data?.message || "Verification failed. Contact support.");
+            toast.error(e?.response?.data?.message || e?.message || "Verification failed. Contact support.");
           }
         },
         modal: {
           ondismiss: () => {
             setLoading(false);
             isProcessingPayment.current = false;
+            api.post('/payment/log-failure', {
+              orderId,
+              reason: 'User closed payment window before completion'
+            }).catch(() => {});
             toast.error("Payment cancelled.");
           },
         },
@@ -1142,10 +1182,16 @@ const Checkout = () => {
       };
 
       const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', () => {
+      rzp.on('payment.failed', (failResp) => {
         setLoading(false);
         isProcessingPayment.current = false;
-        toast.error('Payment failed. Please try again.');
+        const failErr = failResp?.error || {};
+        api.post('/payment/log-failure', {
+          orderId,
+          reason: failErr.description || failErr.reason || 'Razorpay payment failed',
+          errorDetails: failErr
+        }).catch(() => {});
+        toast.error(failErr.description || 'Payment failed. Please try again.');
       });
       setLoading(false);
       rzp.open();

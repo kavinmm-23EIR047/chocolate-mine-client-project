@@ -2,12 +2,12 @@ import api from '../utils/api';
 
 const paymentService = {
   createOrder: async (data) => {
-    const res = await api.post('/payment/create-order', data);
+    const res = await api.post('/payment/create-order', data, { timeout: 60000 });
     return res.data;
   },
 
   verify: async (data) => {
-    const res = await api.post('/payment/verify', data);
+    const res = await api.post('/payment/verify', data, { timeout: 60000 });
     return res.data;
   },
 
@@ -17,7 +17,7 @@ const paymentService = {
   },
 
   getStatus: async (orderId) => {
-    const res = await api.get(`/payment/status/${orderId}`);
+    const res = await api.get(`/payment/status/${orderId}`, { timeout: 30000 });
     return res.data;
   },
 };

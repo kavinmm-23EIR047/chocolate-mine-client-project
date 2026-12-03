@@ -83,7 +83,7 @@ const HomeBanner = () => {
     if (banners.length <= 1) return;
     const timer = setInterval(() => {
       setCurrent((prev) => (prev + 1) % banners.length);
-    }, 6000);
+    }, 10000);
     return () => clearInterval(timer);
   }, [banners.length, current]);
 
@@ -179,8 +179,8 @@ const HomeBanner = () => {
                 srcSet={srcSet}
                 sizes="(max-width: 640px) 600px, (max-width: 1024px) 1000px, 1600px"
                 alt={slide.title || 'Banner Image'}
-                loading={idx === 0 ? 'eager' : 'lazy'}
-                fetchPriority={idx === 0 ? 'high' : 'low'}
+                loading="eager"
+                fetchPriority={idx === 0 ? 'high' : 'auto'}
                 decoding="async"
                 draggable={false}
                 onLoad={handleImageLoaded}

@@ -649,19 +649,77 @@ exports.createRazorpayOrder = asyncHandler(async (req, res) => {
     paymentMethod,
   });
 
-  // Duplicate order prevention (only reuse if pricing matches)
-  const existingPendingOrder = await Order.findOne({
-    userId: req.user._id,
-    paymentStatus: 'pending',
-    orderStatus: paymentMethod === 'ONLINE' ? 'awaiting_payment' : 'confirmed',
-    createdAt: { $gt: new Date(Date.now() - 30 * 60 * 1000) }
-  });
+  const mappedOrderItems = cart.items.map(item => ({
+    productId: item.productId,
+    name: item.name,
+    qty: item.qty,
+    price: item.finalPrice ?? item.price ?? 0,
+    originalPrice: item.price ?? 0,
+    image: item.image,
+    couponCode: item.activeCouponCode,
+    selectedFlavor: item.selectedFlavor,
+    selectedWeight: item.selectedWeight,
+    category: Array.isArray(item.category) ? item.category.join(', ') : String(item.category || ''),
+    discountAmount: ((item.price ?? 0) - (item.finalPrice ?? item.price ?? 0)) * item.qty,
+    cakeMessage: item.cakeMessage || undefined,
+    isCustomCake: item.isCustomCake || false,
+    customDetails: item.customDetails || null,
+    addons: item.addons ? item.addons.map(a => ({
+      addonId: a._id || a.addonId,
+      name: a.name,
+      price: a.price,
+      qty: a.qty || 1,
+      image: a.image
+    })) : []
+  }));
+
+  const normalizedAddress = {
+    fullName: address.fullName?.trim(),
+    phone: address.phone?.trim(),
+    houseNo: address.houseNo?.trim() || '',
+    street: address.street?.trim() || '',
+    landmark: address.landmark?.trim() || '',
+    city: address.city?.trim() || 'Coimbatore',
+    pincode: address.pincode?.trim() || '641001',
+    lat: verifiedLat ?? address.lat ?? null,
+    lng: verifiedLng ?? address.lng ?? null
+  };
+
+  const normalizedNotes = typeof notes === 'string' && notes.trim() ? notes.trim() : undefined;
+  const normalizedCakeMessage = typeof cakeMessage === 'string' && cakeMessage.trim() ? cakeMessage.trim().slice(0, 500) : undefined;
+
+  // Duplicate order prevention: reuse active Razorpay order only for ONLINE when total matches,
+  // and always sync latest items, address, and slot so edits are never lost.
+  const existingPendingOrder = paymentMethod === 'ONLINE'
+    ? await Order.findOne({
+        userId: req.user._id,
+        paymentMethod: 'ONLINE',
+        paymentStatus: 'pending',
+        orderStatus: 'awaiting_payment',
+        createdAt: { $gt: new Date(Date.now() - 25 * 60 * 1000) }
+      })
+    : null;
+
   if (existingPendingOrder?.razorpayOrderId && existingPendingOrder.total === total) {
+    existingPendingOrder.items = mappedOrderItems;
+    existingPendingOrder.subtotal = subtotal;
+    existingPendingOrder.deliveryCharge = deliveryCharge;
+    existingPendingOrder.convenienceFee = convenienceFee;
+    existingPendingOrder.gst = gst;
+    existingPendingOrder.address = normalizedAddress;
+    existingPendingOrder.deliveryDate = deliveryDate || new Date();
+    existingPendingOrder.deliverySlot = normalizedSlot;
+    existingPendingOrder.notes = normalizedNotes;
+    existingPendingOrder.cakeMessage = normalizedCakeMessage;
+    existingPendingOrder.paymentAttemptAt = new Date();
+    await existingPendingOrder.save();
+
     return res.status(200).json({
       status: 'success',
       data: {
         razorpayOrder: { id: existingPendingOrder.razorpayOrderId, amount: existingPendingOrder.total * 100 },
         orderId: existingPendingOrder._id,
+        orderNumber: existingPendingOrder.orderNumber,
         pricing: {
           subtotal: existingPendingOrder.subtotal,
           deliveryCharge: existingPendingOrder.deliveryCharge,
@@ -695,29 +753,7 @@ exports.createRazorpayOrder = asyncHandler(async (req, res) => {
 
   const order = await Order.create({
     userId: req.user._id,
-    items: cart.items.map(item => ({
-      productId: item.productId,
-      name: item.name,
-      qty: item.qty,
-      price: item.finalPrice ?? item.price ?? 0,
-      originalPrice: item.price ?? 0,
-      image: item.image,
-      couponCode: item.activeCouponCode,
-      selectedFlavor: item.selectedFlavor,
-      selectedWeight: item.selectedWeight,
-      category: Array.isArray(item.category) ? item.category.join(', ') : String(item.category || ''),
-      discountAmount: ((item.price ?? 0) - (item.finalPrice ?? item.price ?? 0)) * item.qty,
-      cakeMessage: item.cakeMessage || undefined,
-      isCustomCake: item.isCustomCake || false,
-      customDetails: item.customDetails || null,
-      addons: item.addons ? item.addons.map(a => ({
-        addonId: a._id || a.addonId,
-        name: a.name,
-        price: a.price,
-        qty: a.qty || 1,
-        image: a.image
-      })) : []
-    })),
+    items: mappedOrderItems,
     subtotal,
     deliveryCharge,
     convenienceFee,
@@ -727,21 +763,11 @@ exports.createRazorpayOrder = asyncHandler(async (req, res) => {
     paymentMethod,
     paymentStatus: 'pending',
     orderStatus: paymentMethod === 'ONLINE' ? 'awaiting_payment' : 'confirmed',
-    address: {
-      fullName: address.fullName?.trim(),
-      phone: address.phone?.trim(),
-      houseNo: address.houseNo?.trim() || '',
-      street: address.street?.trim() || '',
-      landmark: address.landmark?.trim() || '',
-      city: address.city?.trim() || 'Coimbatore',
-      pincode: address.pincode?.trim() || '641001',
-      lat: verifiedLat ?? address.lat ?? null,
-      lng: verifiedLng ?? address.lng ?? null
-    },
+    address: normalizedAddress,
     deliveryDate: deliveryDate || new Date(),
     deliverySlot: normalizedSlot,
-    notes: typeof notes === 'string' && notes.trim() ? notes.trim() : undefined,
-    cakeMessage: typeof cakeMessage === 'string' && cakeMessage.trim() ? cakeMessage.trim().slice(0, 500) : undefined,
+    notes: normalizedNotes,
+    cakeMessage: normalizedCakeMessage,
     razorpayOrderId: razorpayOrder ? razorpayOrder.id : undefined,
     paymentAttemptAt: new Date()
   });
@@ -752,7 +778,7 @@ exports.createRazorpayOrder = asyncHandler(async (req, res) => {
 
   if (paymentMethod !== 'ONLINE') {
     const notificationManager = require('../services/notificationManager');
-    await notificationManager.notifyOrderSuccess(order);
+    notificationManager.notifyOrderSuccess(order).catch(err => console.error('WhatsApp order notify failed:', err.message));
   }
 
   res.status(200).json({
@@ -764,7 +790,10 @@ exports.createRazorpayOrder = asyncHandler(async (req, res) => {
 const reconcilePaidOrder = async ({ order, razorpayPaymentId, razorpaySignature = null }) => {
   const updatedOrder = await Order.findOneAndUpdate(
     { _id: order._id, paymentStatus: { $ne: 'paid' } },
-    { $set: { paymentStatus: 'paid', orderStatus: 'confirmed', razorpayPaymentId, ...(razorpaySignature ? { razorpaySignature } : {}) } },
+    {
+      $set: { paymentStatus: 'paid', orderStatus: 'confirmed', razorpayPaymentId, ...(razorpaySignature ? { razorpaySignature } : {}) },
+      $unset: { paymentFailureReason: 1 }
+    },
     { returnDocument: 'after' }
   );
   const finalOrder = updatedOrder || await Order.findById(order._id);

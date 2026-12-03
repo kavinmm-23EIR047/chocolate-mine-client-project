@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import { useSiteTheme } from '../../../context/SiteThemeContext';
 import SpreadingSnow from './SpreadingSnow';
 import SantaSleighIntro from './SantaSleighIntro';
@@ -53,8 +54,12 @@ const ChristmasFrostDecor = () => (
  */
 const ChristmasThemeOverlay = () => {
   const { activeTheme, isChristmasActive, sleighReplayKey } = useSiteTheme();
+  const location = useLocation();
 
   if (!isChristmasActive || !activeTheme) return null;
+
+  const isFormOrCheckout = ['/checkout', '/cart', '/login', '/register', '/verify-otp', '/forgot-password']
+    .some((p) => location.pathname.toLowerCase().startsWith(p));
 
   const features = activeTheme.features || {};
   const showSnow = features.snow !== false;
@@ -66,7 +71,7 @@ const ChristmasThemeOverlay = () => {
   return (
     <>
       {showFestiveDecor && <ChristmasFrostDecor />}
-      {showSnow && <SpreadingSnow />}
+      {showSnow && <SpreadingSnow calmImmediately={isFormOrCheckout} />}
       {(showSleighIntro || showIntroMusic) && (
         <SantaSleighIntro
           replayKey={sleighReplayKey}

@@ -1,14 +1,22 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../../../context/ThemeContext';
 
 /**
- * Full-viewport spreading snow + warm gold twinkling stars canvas,
- * paired with optional frost icicle corner accents.
- * Strictly pointer-events-none so storefront interactions remain 100% unobstructed.
+ * Full-viewport spreading snow + warm gold twinkling stars canvas.
+ * Plays at vibrant festive opacity when the website opens, then smoothly
+ * fades to calm ambient opacity after ~12s so shoppers stay focused.
  */
-const SpreadingSnow = () => {
+const SpreadingSnow = ({ calmImmediately = false }) => {
   const canvasRef = useRef(null);
   const { isDark } = useTheme();
+  const [dimmed, setDimmed] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDimmed(true);
+    }, 12000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -129,11 +137,14 @@ const SpreadingSnow = () => {
     };
   }, [isDark]);
 
+  const targetOpacity = calmImmediately ? 0.16 : dimmed ? 0.22 : 0.92;
+
   return (
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="fixed inset-0 w-full h-full pointer-events-none z-[120]"
+      className="fixed inset-0 w-full h-full pointer-events-none z-[120] transition-opacity duration-[2500ms] ease-out"
+      style={{ opacity: targetOpacity }}
     />
   );
 };

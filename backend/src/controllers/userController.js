@@ -92,13 +92,18 @@ exports.getAddresses = asyncHandler(async (req, res) => {
 exports.addAddress = asyncHandler(async (req, res, next) => {
   const user = await User.findById(req.user._id);
 
-  const geo = resolveDeliveryCoordinates({
-    lat: req.body.lat,
-    lng: req.body.lng,
-    pincode: req.body.pincode,
-    isDelivery: true
-  });
-  
+  let geo = {};
+  try {
+    geo = await resolveDeliveryCoordinates({
+      lat: req.body.lat,
+      lng: req.body.lng,
+      pincode: req.body.pincode,
+      isDelivery: true
+    });
+  } catch (err) {
+    geo = {};
+  }
+
   const targetLat = geo.lat ?? req.body.lat ?? null;
   const targetLng = geo.lng ?? req.body.lng ?? null;
 
@@ -160,12 +165,17 @@ exports.updateAddress = asyncHandler(async (req, res, next) => {
   const address = user.addresses.id(addressId);
   if (!address) return next(new AppError('Address not found', 404));
 
-  const geo = resolveDeliveryCoordinates({
-    lat: req.body.lat ?? address.lat,
-    lng: req.body.lng ?? address.lng,
-    pincode: req.body.pincode ?? address.pincode,
-    isDelivery: true
-  });
+  let geo = {};
+  try {
+    geo = await resolveDeliveryCoordinates({
+      lat: req.body.lat ?? address.lat,
+      lng: req.body.lng ?? address.lng,
+      pincode: req.body.pincode ?? address.pincode,
+      isDelivery: true
+    });
+  } catch (err) {
+    geo = {};
+  }
 
   Object.assign(address, {
     ...req.body,

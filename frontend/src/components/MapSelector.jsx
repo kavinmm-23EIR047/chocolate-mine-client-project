@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { MapContainer, TileLayer, Marker, useMapEvents, Circle, Tooltip } from 'react-leaflet';
 import { 
-  Search, X, Check, Loader2, AlertCircle, RotateCcw, Store, MapPin, ChevronLeft, ChevronRight, Plus, Minus
+  Search, X, Check, Loader2, AlertCircle, RotateCcw, Store, MapPin, ChevronLeft, ChevronRight, Plus, Minus, ArrowLeft, LocateFixed
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import 'leaflet/dist/leaflet.css';
 
 import L from 'leaflet';
@@ -135,6 +137,13 @@ const MapController = ({ onMapMoveStart, onMapMoveEnd, onMapClick, setMapInstanc
     if (setMapInstance) {
       setMapInstance(map);
     }
+    const invalidate = () => map.invalidateSize();
+    const t = setTimeout(invalidate, 180);
+    window.addEventListener('resize', invalidate);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', invalidate);
+    };
   }, [map, setMapInstance]);
 
   return null;
@@ -381,7 +390,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
   // Google Maps My Location GPS Button Handler
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser');
+      toast.error('Geolocation is not supported by your browser');
       return;
     }
     setIsLocatingUser(true);
@@ -401,7 +410,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
       if (isHandled) return;
       isHandled = true;
       console.error('GPS error:', err);
-      alert('Could not access current location. Please check browser location permissions or choose an area.');
+      toast.error('Could not access current location. Please allow GPS or select an area.');
       setIsLocatingUser(false);
     };
 
@@ -445,11 +454,11 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
   const handleConfirm = () => {
     if (distance == null || isCalculatingRoute || routeError) return;
     if (isAtShop) {
-      alert('Bakery shop location cannot be used for home delivery. Please choose your area or move the map to your address.');
+      toast.error('Bakery shop location cannot be used for home delivery. Please choose your area or move the map to your address.');
       return;
     }
     if (isOutOfRadius) {
-      alert(`Selected location (${distance.toFixed(1)} km) is outside our 30 km Coimbatore delivery limit.`);
+      toast.error(`Selected location (${distance.toFixed(1)} km) is outside our ${DELIVERY_RADIUS_KM} km Coimbatore delivery limit.`);
       return;
     }
     onSelect({
@@ -461,379 +470,407 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
     });
   };
 
-  return (
-    <div className="fixed inset-0 w-full h-full h-[100dvh] max-h-[100dvh] bg-[var(--background)] text-[var(--foreground)] relative z-[9999] overflow-hidden select-none font-sans">
-      
-      {/* ── 1. FULL-SCREEN LEAFLET MAP CANVAS ── */}
-      <div className="absolute inset-0 w-full h-full z-0">
-        <MapContainer 
-          center={startingPos} 
-          zoom={15} 
-          zoomControl={false}
-          style={{ height: '100%', width: '100%', touchAction: 'pan-x pan-y' }}
-        >
-          <TileLayer 
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          />
+  const handleSearchKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (suggestions.length > 0) {
+        handleSelectSuggestion(suggestions[0]);
+      }
+    }
+  };
 
-          {/* Delivery 30 KM Zone Circle Boundary */}
-          <Circle 
-            center={[SHOP_LAT, SHOP_LNG]} 
-            radius={DELIVERY_RADIUS_KM * 1000} 
-            pathOptions={{ 
-              color: '#d97706', 
-              fillColor: '#fef3c7', 
-              fillOpacity: 0.05, 
-              weight: 2, 
-              dashArray: '6, 8' 
-            }} 
-          />
+  const modalContent = (
+    <div className="fixed inset-0 w-full h-[100dvh] max-h-[100dvh] bg-[var(--background)] text-[var(--foreground)] z-[10000] flex flex-col overflow-hidden select-none font-sans">
 
-          {/* Bakery Shop Marker */}
-          <Marker position={[SHOP_LAT, SHOP_LNG]} icon={shopDivIcon}>
-            <Tooltip permanent={false} direction="top" offset={[0, -36]}>
-              <div className="text-xs sm:text-sm text-amber-950 font-medium">
-                The Chocolate Mine Bakery
+      {/* ── 1. TOP HEADER BAR (ALWAYS VISIBLE: BACK + SEARCH + QUICK AREA CHIPS) ── */}
+      <div className="shrink-0 z-30 bg-[var(--card)]/95 dark:bg-[#24120B]/95 backdrop-blur-md border-b border-[var(--border)] dark:border-[#522918] px-2.5 sm:px-5 pt-2.5 sm:pt-3 pb-2 shadow-md relative">
+        <div className="max-w-5xl mx-auto flex flex-col gap-2">
+
+          {/* Row 1: Back/Close + Search Bar + Close */}
+          <div className="flex items-center gap-2 w-full">
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="touch-compact h-10 px-2.5 sm:px-3.5 rounded-full bg-[var(--card-soft)] dark:bg-[#331A10] text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] border border-[var(--border)] dark:border-[#522918] shadow-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0 font-bold text-xs sm:text-sm"
+                title="Back to Checkout"
+                aria-label="Back"
+              >
+                <ArrowLeft size={16} />
+                <span className="hidden sm:inline">Back</span>
+              </button>
+            )}
+
+            <div className="relative flex-1 min-w-0">
+              <div className="bg-[var(--background)] dark:bg-[#1A0C08] rounded-full border border-[var(--border)] dark:border-[#522918] px-3 sm:px-4 h-10 sm:h-11 flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#E6B25A] transition-all">
+                <Search size={16} className="text-[var(--muted)] dark:text-[#D6BE9F] shrink-0 sm:size-[18px]" />
+                <input
+                  type="text"
+                  placeholder="Search RS Puram, Peelamedu, pincode..."
+                  className="bg-transparent w-full !min-h-0 h-8 sm:h-9 text-[var(--foreground)] dark:text-[#F2EADF] text-xs sm:text-sm font-medium outline-none border-none p-0 focus:ring-0 placeholder:text-xs sm:placeholder:text-sm placeholder:text-[var(--muted)] dark:placeholder:text-[#9E8272]"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={handleSearchKeyDown}
+                  onFocus={() => {
+                    if (suggestions.length > 0) setShowSuggestions(true);
+                  }}
+                />
+                {isLoadingOnlineSearch ? (
+                  <Loader2 size={16} className="animate-spin text-[#E6B25A] shrink-0" />
+                ) : searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => { setSearchQuery(''); setSuggestions([]); setShowSuggestions(false); }}
+                    className="touch-compact w-7 h-7 rounded-full text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-surface dark:text-[#D6BE9F] dark:hover:text-white dark:hover:bg-[#3D1E12] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                    title="Clear search"
+                  >
+                    <X size={15} />
+                  </button>
+                ) : null}
               </div>
-            </Tooltip>
-          </Marker>
 
-          {/* Map Event Controller */}
-          <MapController 
-            onMapMoveStart={handleMapMoveStart}
-            onMapMoveEnd={handleMapMoveEnd}
-            setMapInstance={setMapInstance}
-          />
-        </MapContainer>
+              {/* Autocomplete Search Dropdown */}
+              {showSuggestions && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-[var(--card)] dark:bg-[#24120B] rounded-2xl shadow-2xl border border-[var(--border)] dark:border-[#522918] max-h-[240px] sm:max-h-[300px] overflow-y-auto divide-y divide-[var(--border)]/40 dark:divide-[#3D1E12]">
+                  {suggestions.length > 0 ? (
+                    suggestions.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectSuggestion(item)}
+                        className="w-full text-left px-3.5 sm:px-5 py-2.5 sm:py-3 hover:bg-surface dark:hover:bg-[#3D1E12] transition-colors flex items-center justify-between gap-3 group cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div className="w-7 h-7 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] dark:text-[#E6B25A] flex items-center justify-center shrink-0">
+                            <MapPin size={15} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs sm:text-sm font-semibold text-[var(--heading)] dark:text-[#F2EADF] truncate">
+                              {item.title}
+                            </p>
+                            <p className="text-[11px] sm:text-xs text-[var(--muted)] dark:text-[#D6BE9F] truncate">
+                              {item.subtitle}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] sm:text-xs font-bold text-[var(--primary)] dark:text-[#E6B25A] shrink-0">
+                          Select
+                        </span>
+                      </button>
+                    ))
+                  ) : !isLoadingOnlineSearch && searchQuery.trim().length >= 3 ? (
+                    <div className="px-4 py-3 text-xs text-[var(--muted)] dark:text-[#D6BE9F] text-center">
+                      No exact match found — pick an area below or move the pin on the map.
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </div>
+
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="touch-compact w-10 h-10 rounded-full bg-[var(--card-soft)] dark:bg-[#331A10] text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-red-500 hover:text-white border border-[var(--border)] dark:border-[#522918] shadow-xs flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 group"
+                title="Close Map"
+                aria-label="Close Map"
+              >
+                <X size={18} className="group-hover:rotate-90 transition-transform duration-200" />
+              </button>
+            )}
+          </div>
+
+          {/* Row 2: Popular Areas Quick-Pick Chips */}
+          <div className="flex items-center gap-1.5 w-full">
+            <button
+              type="button"
+              onClick={() => scrollChips('left')}
+              className="touch-compact w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[var(--background)] dark:bg-[#1A0C08] text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] border border-[var(--border)] dark:border-[#522918] flex items-center justify-center shrink-0 transition-all active:scale-90 cursor-pointer"
+              title="Previous Areas"
+            >
+              <ChevronLeft size={15} />
+            </button>
+
+            <div
+              ref={chipsContainerRef}
+              className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 scroll-smooth flex-1 min-w-0"
+            >
+              {POPULAR_COIMBATORE_AREAS.map((area) => {
+                const isSelected = addressDetails.primary.toLowerCase().includes(area.name.toLowerCase());
+                return (
+                  <button
+                    key={area.name}
+                    type="button"
+                    onClick={() => handleSelectAreaChip(area)}
+                    className={`touch-compact px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold shrink-0 transition-all active:scale-95 flex items-center gap-1 shadow-2xs cursor-pointer border ${
+                      isSelected
+                        ? 'bg-[#E6B25A] text-[#1A0C08] border-[#E6B25A] font-bold shadow-sm'
+                        : 'bg-[var(--background)] dark:bg-[#1A0C08] text-[var(--foreground)] dark:text-[#F2EADF] border-[var(--border)] dark:border-[#522918] hover:border-[#E6B25A]/60'
+                    }`}
+                  >
+                    {isSelected && <Check size={12} className="stroke-[3]" />}
+                    <span>{area.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollChips('right')}
+              className="touch-compact w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[var(--background)] dark:bg-[#1A0C08] text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] border border-[var(--border)] dark:border-[#522918] flex items-center justify-center shrink-0 transition-all active:scale-90 cursor-pointer"
+              title="Next Areas"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* ── 2. EXPANSIVE FLOATING TOP SEARCH & POPULAR AREAS (NO OVERLAP / UNIFIED HEADER) ── */}
-      <div className="absolute top-2.5 sm:top-5 left-3 right-3 sm:left-6 sm:right-6 md:left-12 md:right-12 max-w-4xl lg:max-w-5xl md:mx-auto z-40 pointer-events-auto flex flex-col gap-2">
-        
-        {/* Top Row: Search Input + Close Map Button Side-by-Side */}
-        <div className="flex items-center gap-2 w-full">
-          <div className="bg-[var(--card)] dark:bg-[#24120B] rounded-full shadow-xl border border-[var(--border)] dark:border-[#522918] px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex items-center gap-2.5 flex-1 min-w-0 transition-all focus-within:ring-2 focus-within:ring-[#E6B25A]">
-            <Search size={18} className="text-[var(--muted)] dark:text-[#D6BE9F] shrink-0 sm:size-5" />
-            <input 
-              type="text" 
-              placeholder="Search RS Puram, Peelamedu, Gandhipuram..." 
-              className="bg-transparent w-full text-[var(--foreground)] dark:text-[#F2EADF] text-xs sm:text-base font-medium outline-none border-none p-0 focus:ring-0 placeholder:text-xs sm:placeholder:text-sm placeholder:text-[var(--muted)] dark:placeholder:text-[#9E8272]"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onFocus={() => {
-                if (suggestions.length > 0) setShowSuggestions(true);
+      {/* ── 2. FLEXIBLE INTERACTIVE MAP VIEWPORT (ALWAYS CENTERED PIN & VISIBLE CONTROLS) ── */}
+      <div className="relative flex-1 min-h-0 w-full overflow-hidden">
+        <div className="absolute inset-0 w-full h-full z-0">
+          <MapContainer
+            center={startingPos}
+            zoom={15}
+            zoomControl={false}
+            style={{ height: '100%', width: '100%', touchAction: 'pan-x pan-y' }}
+          >
+            <TileLayer
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            />
+
+            {/* Delivery 25 KM Zone Circle Boundary */}
+            <Circle
+              center={[SHOP_LAT, SHOP_LNG]}
+              radius={DELIVERY_RADIUS_KM * 1000}
+              pathOptions={{
+                color: '#d97706',
+                fillColor: '#fef3c7',
+                fillOpacity: 0.05,
+                weight: 2,
+                dashArray: '6, 8'
               }}
             />
-            {isLoadingOnlineSearch ? (
-              <Loader2 size={18} className="animate-spin text-[#E6B25A] shrink-0" />
-            ) : searchQuery ? (
-              <button 
-                type="button"
-                onClick={() => { setSearchQuery(''); setSuggestions([]); setShowSuggestions(false); }}
-                className="p-1 rounded-full text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-surface dark:text-[#D6BE9F] dark:hover:text-white dark:hover:bg-[#3D1E12] transition-colors shrink-0 cursor-pointer"
-                title="Clear search text"
-              >
-                <X size={16} />
-              </button>
-            ) : null}
-          </div>
 
-          {onClose && (
-            <button 
-              type="button" 
-              onClick={onClose}
-              className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[var(--card)] dark:bg-[#24120B] text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-red-500 hover:text-white dark:hover:bg-red-500 dark:hover:text-white border border-[var(--border)] dark:border-[#522918] shadow-xl flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 group"
-              title="Close Map"
-            >
-              <X size={20} className="group-hover:rotate-90 transition-transform duration-200 sm:size-5" />
-            </button>
-          )}
-        </div>
-
-        {/* Autocomplete Search Dropdown */}
-        {showSuggestions && suggestions.length > 0 && (
-          <div className="bg-[var(--card)] dark:bg-[#24120B] rounded-2xl shadow-2xl border border-[var(--border)] dark:border-[#522918] max-h-[230px] sm:max-h-[300px] overflow-y-auto divide-y divide-[var(--border)]/40 dark:divide-[#3D1E12] animate-in fade-in slide-in-from-top-1 duration-150">
-            {suggestions.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectSuggestion(item)}
-                className="w-full text-left px-3.5 sm:px-6 py-2.5 sm:py-3.5 hover:bg-surface dark:hover:bg-[#3D1E12] transition-colors flex items-center justify-between gap-3 group cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-7 h-7 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] dark:text-[#E6B25A] flex items-center justify-center shrink-0">
-                    <MapPin size={15} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs sm:text-base font-semibold text-[var(--heading)] dark:text-[#F2EADF] truncate">
-                      {item.title}
-                    </p>
-                    <p className="text-[11px] sm:text-sm text-[var(--muted)] dark:text-[#D6BE9F] truncate">
-                      {item.subtitle}
-                    </p>
-                  </div>
+            {/* Bakery Shop Marker */}
+            <Marker position={[SHOP_LAT, SHOP_LNG]} icon={shopDivIcon}>
+              <Tooltip permanent={false} direction="top" offset={[0, -36]}>
+                <div className="text-xs sm:text-sm text-amber-950 font-medium">
+                  The Chocolate Mine Bakery
                 </div>
-                <div className="text-right shrink-0">
-                  <span className="text-xs sm:text-sm font-bold text-[var(--primary)] dark:text-[#E6B25A]">
-                    Route calculated after selection
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
+              </Tooltip>
+            </Marker>
 
-        {/* Popular Areas Navigation Bar (Full Width, Left/Right Arrows) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 w-full">
-          {/* Scroll Left Button */}
-          <button
-            type="button"
-            onClick={() => scrollChips('left')}
-            className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[var(--card)]/95 dark:bg-[#2B150D]/95 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] border border-[var(--border)] dark:border-[#522918] shadow-md flex items-center justify-center shrink-0 transition-all active:scale-90 cursor-pointer"
-            title="Previous Areas"
-          >
-            <ChevronLeft size={16} className="sm:size-5" />
-          </button>
-
-          {/* Scrollable Chips List */}
-          <div 
-            ref={chipsContainerRef}
-            className="flex items-center gap-1.5 sm:gap-2.5 overflow-x-auto no-scrollbar py-0.5 scroll-smooth flex-1 min-w-0"
-          >
-            {POPULAR_COIMBATORE_AREAS.map((area) => {
-              const isSelected = addressDetails.primary.toLowerCase().includes(area.name.toLowerCase());
-              return (
-                <button
-                  key={area.name}
-                  type="button"
-                  onClick={() => handleSelectAreaChip(area)}
-                  className={`px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-full text-xs sm:text-sm font-semibold shrink-0 transition-all active:scale-95 flex items-center gap-1 shadow-sm cursor-pointer border ${
-                    isSelected 
-                      ? 'bg-[#E6B25A] text-[#1A0C08] border-[#E6B25A] font-bold shadow-md'
-                      : 'bg-[var(--card)]/95 dark:bg-[#2B150D]/95 text-[var(--foreground)] dark:text-[#F2EADF] border-[var(--border)] dark:border-[#522918] hover:bg-surface dark:hover:bg-[#3D1E12]'
-                  }`}
-                >
-                  {isSelected && (
-                    <Check size={13} className="stroke-[3]" />
-                  )}
-                  <span>{area.name}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Scroll Right Button */}
-          <button
-            type="button"
-            onClick={() => scrollChips('right')}
-            className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[var(--card)]/95 dark:bg-[#2B150D]/95 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] border border-[var(--border)] dark:border-[#522918] shadow-md flex items-center justify-center shrink-0 transition-all active:scale-90 cursor-pointer"
-            title="Next Areas"
-          >
-            <ChevronRight size={16} className="sm:size-5" />
-          </button>
-        </div>
-      </div>
-
-      {/* ── 3. GOOGLE MAPS RED CENTER PIN (SCALED & PROMINENT ON LAPTOP & TABLET) ── */}
-      <div 
-        className={`absolute top-1/2 left-1/2 -translate-x-1/2 pointer-events-none z-[400] transition-all duration-200 ease-out flex flex-col items-center ${
-          isMapMoving ? '-translate-y-[calc(100%+12px)] scale-105' : '-translate-y-full scale-100'
-        }`}
-      >
-        {/* Floating Capsule Badge with Comfortable Font Size */}
-        <div className={`mb-2 px-3.5 sm:px-5 py-1 sm:py-2.5 rounded-full text-xs sm:text-sm md:text-base font-semibold shadow-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap border ${
-          isMapMoving 
-            ? 'bg-slate-950 text-white border-slate-700 shadow-slate-900/50' 
-            : isOutOfRadius
-            ? 'bg-red-600 text-white border-red-500 shadow-red-600/40'
-            : isAtShop
-            ? 'bg-amber-600 text-white border-amber-500 shadow-amber-600/40'
-            : 'bg-slate-950 text-white border-slate-700/90 shadow-md'
-        }`}>
-          {isMapMoving ? (
-            <>
-              <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
-              <span>Setting doorstep location...</span>
-            </>
-          ) : isOutOfRadius ? (
-            <span>Outside 30km Delivery Limit</span>
-          ) : isAtShop ? (
-            <span>Bakery Shop Location</span>
-          ) : (
-            <>
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span className="truncate max-w-[200px] sm:max-w-[320px] md:max-w-[400px]">
-                {addressDetails.primary || 'Selected Location'}
-              </span>
-            </>
-          )}
-        </div>
-
-        {/* Google Maps Exact Red Marker SVG (Scales nicely: 30x40 on mobile, 40x50 on tablet/laptop) */}
-        <div className="relative flex items-center justify-center">
-          <svg 
-            className="w-[30px] h-[40px] sm:w-[38px] sm:h-[48px] md:w-[44px] md:h-[54px] drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)]"
-            viewBox="0 0 26 36" 
-            fill="none" 
-            xmlns="http://www.w3.org/2000/svg" 
-          >
-            <path 
-              d="M13 0C5.82 0 0 5.82 0 13C0 22.75 13 36 13 36S26 22.75 26 13C26 5.82 20.18 0 13 0Z" 
-              fill={isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#EA4335'} 
+            <MapController
+              onMapMoveStart={handleMapMoveStart}
+              onMapMoveEnd={handleMapMoveEnd}
+              setMapInstance={setMapInstance}
             />
-            <circle cx="13" cy="13" r="5" fill="#FFFFFF" />
-            <circle cx="13" cy="13" r="2.5" fill={isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#C5221F'} />
-          </svg>
+          </MapContainer>
         </div>
-      </div>
 
-      {/* Target Ground Shadow Dot */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[399] flex items-center justify-center">
-        <div className={`rounded-full bg-black/45 blur-[1px] transition-all duration-200 ${isMapMoving ? 'w-3 h-1.5 opacity-20 scale-75' : 'w-4 h-2 sm:w-6 sm:h-3 opacity-60 scale-100'}`} />
-      </div>
+        {/* Center Red Pin Over Map Canvas */}
+        <div
+          className={`absolute top-1/2 left-1/2 -translate-x-1/2 pointer-events-none z-[400] transition-all duration-200 ease-out flex flex-col items-center ${
+            isMapMoving ? '-translate-y-[calc(100%+12px)] scale-105' : '-translate-y-full scale-100'
+          }`}
+        >
+          <div className={`mb-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs md:text-sm font-semibold shadow-xl transition-all duration-200 flex items-center gap-1.5 whitespace-nowrap border ${
+            isMapMoving
+              ? 'bg-slate-950 text-white border-slate-700 shadow-slate-900/50'
+              : isOutOfRadius
+              ? 'bg-red-600 text-white border-red-500 shadow-red-600/40'
+              : isAtShop
+              ? 'bg-amber-600 text-white border-amber-500 shadow-amber-600/40'
+              : 'bg-slate-950 text-white border-slate-700/90 shadow-md'
+          }`}>
+            {isMapMoving ? (
+              <>
+                <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
+                <span>Setting location...</span>
+              </>
+            ) : isOutOfRadius ? (
+              <span>Outside {DELIVERY_RADIUS_KM}km Delivery Limit</span>
+            ) : isAtShop ? (
+              <span>Bakery Shop Location</span>
+            ) : (
+              <>
+                <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span className="truncate max-w-[180px] sm:max-w-[280px] md:max-w-[360px]">
+                  {addressDetails.primary || 'Selected Location'}
+                </span>
+              </>
+            )}
+          </div>
 
-      {/* ── 4. FLOATING ACTION CONTROLS (RIGHT SIDE FAB - HIGHER VERTICAL CLEARANCE) ── */}
-      <div className="absolute right-3 sm:right-6 md:right-8 lg:right-10 bottom-[240px] sm:bottom-[255px] md:bottom-[265px] z-30 flex flex-col items-center gap-2.5 sm:gap-3 pointer-events-auto">
-        
-        {/* Zoom Controls (Plus / Minus - Shown on tablet/desktop, mobile uses pinch) */}
-        <div className="hidden sm:flex flex-col rounded-2xl bg-[var(--card)] dark:bg-[#24120B] border border-[var(--border)] dark:border-[#522918] shadow-xl overflow-hidden divide-y divide-[var(--border)] dark:divide-[#522918]">
+          <div className="relative flex items-center justify-center">
+            <svg
+              className="w-[30px] h-[40px] sm:w-[36px] sm:h-[46px] drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)]"
+              viewBox="0 0 26 36"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M13 0C5.82 0 0 5.82 0 13C0 22.75 13 36 13 36S26 22.75 26 13C26 5.82 20.18 0 13 0Z"
+                fill={isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#EA4335'}
+              />
+              <circle cx="13" cy="13" r="5" fill="#FFFFFF" />
+              <circle cx="13" cy="13" r="2.5" fill={isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#C5221F'} />
+            </svg>
+          </div>
+        </div>
+
+        {/* Ground Shadow Dot */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[399] flex items-center justify-center">
+          <div className={`rounded-full bg-black/45 blur-[1px] transition-all duration-200 ${isMapMoving ? 'w-3 h-1.5 opacity-20 scale-75' : 'w-4 h-2 sm:w-5 sm:h-2.5 opacity-60 scale-100'}`} />
+        </div>
+
+        {/* Bottom-Left GPS Pill ("Use My Location" — clear, always visible on every screen size) */}
+        <div className="absolute left-2.5 sm:left-4 bottom-3 sm:bottom-4 z-[450] flex items-center gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={handleUseCurrentLocation}
+            disabled={isLocatingUser}
+            className="touch-compact px-3 sm:px-4 h-10 sm:h-11 rounded-full bg-[var(--card)]/95 dark:bg-[#24120B]/95 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] border border-[var(--border)] dark:border-[#522918] shadow-xl flex items-center gap-2 text-xs sm:text-sm font-bold transition-all active:scale-95 cursor-pointer"
+            title="Use My Current GPS Location"
+          >
+            {isLocatingUser ? (
+              <Loader2 size={16} className="animate-spin text-[#E6B25A]" />
+            ) : (
+              <LocateFixed size={16} className="text-[#E6B25A] shrink-0" />
+            )}
+            <span>Use My Location</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResetToCoimbatore}
+            className="touch-compact h-10 sm:h-11 px-3 rounded-full bg-[var(--card)]/95 dark:bg-[#24120B]/95 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] border border-[var(--border)] dark:border-[#522918] shadow-xl flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer"
+            title="Center to Coimbatore Hub"
+          >
+            <RotateCcw size={15} />
+            <span className="hidden md:inline">Coimbatore</span>
+          </button>
+        </div>
+
+        {/* Bottom-Right Zoom Controls (Visible on ALL devices — mobile, tablet, desktop) */}
+        <div className="absolute right-2.5 sm:right-4 bottom-3 sm:bottom-4 z-[450] flex flex-col rounded-2xl bg-[var(--card)]/95 dark:bg-[#24120B]/95 border border-[var(--border)] dark:border-[#522918] shadow-xl overflow-hidden divide-y divide-[var(--border)] dark:divide-[#522918] pointer-events-auto">
           <button
             type="button"
             onClick={() => mapInstance?.zoomIn()}
-            className="w-12 h-12 lg:w-14 lg:h-14 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] dark:hover:bg-[#E6B25A] dark:hover:text-[#1A0C08] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+            className="touch-compact w-10 h-10 sm:w-11 sm:h-11 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
             title="Zoom In"
+            aria-label="Zoom In"
           >
-            <Plus size={20} className="sm:size-6" />
+            <Plus size={18} />
           </button>
           <button
             type="button"
             onClick={() => mapInstance?.zoomOut()}
-            className="w-12 h-12 lg:w-14 lg:h-14 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] dark:hover:bg-[#E6B25A] dark:hover:text-[#1A0C08] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+            className="touch-compact w-10 h-10 sm:w-11 sm:h-11 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
             title="Zoom Out"
+            aria-label="Zoom Out"
           >
-            <Minus size={20} className="sm:size-6" />
+            <Minus size={18} />
           </button>
         </div>
-
-        {/* Google Maps Exact "My Location" Crosshair Button (Enlarged for Easy Touch) */}
-        <button
-          type="button"
-          onClick={handleUseCurrentLocation}
-          className="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-full sm:rounded-2xl bg-[var(--card)] dark:bg-[#24120B] text-[var(--foreground)] dark:text-[#F2EADF] hover:text-[#E6B25A] dark:hover:text-[#E6B25A] border border-[var(--border)] dark:border-[#522918] shadow-xl flex items-center justify-center transition-all active:scale-95 cursor-pointer group"
-          title="Your Current Location (Live GPS)"
-        >
-          {isLocatingUser ? (
-            <Loader2 className="animate-spin text-[#E6B25A] w-6 h-6 sm:w-7 sm:h-7" />
-          ) : (
-            <svg className="w-6 h-6 sm:w-7 sm:h-7" viewBox="0 0 24 24" fill={isLocatingUser ? "#E6B25A" : "currentColor"}>
-              <path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3c-.46-4.17-3.77-7.48-7.94-7.94V1h-2v2.06C6.83 3.52 3.52 6.83 3.06 11H1v2h2.06c.46 4.17 3.77 7.48 7.94 7.94V23h2v-2.06c4.17-.46 7.48-3.77 7.94-7.94H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/>
-            </svg>
-          )}
-        </button>
-
-        {/* Center to Coimbatore City Hub Button (Enlarged for Easy Touch) */}
-        <button
-          type="button"
-          onClick={handleResetToCoimbatore}
-          className="w-11 h-11 sm:w-13 sm:h-13 lg:w-14 lg:h-14 rounded-full sm:rounded-2xl bg-[var(--card)] dark:bg-[#24120B] text-[var(--muted)] dark:text-[#D6BE9F] hover:text-[var(--foreground)] dark:hover:text-white border border-[var(--border)] dark:border-[#522918] shadow-lg flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-          title="Center to Coimbatore Hub"
-        >
-          <RotateCcw size={19} className="sm:size-6" />
-        </button>
       </div>
 
-      {/* ── 5. FLOATING BOTTOM DELIVERY SHEET (COMPACT & SLEEK ON MOBILE, WIDE ON LAPTOPS) ── */}
-      <div className="absolute bottom-2.5 sm:bottom-4 left-3 right-3 sm:left-6 sm:right-6 md:left-10 md:right-10 max-w-2xl lg:max-w-3xl mx-auto z-40 pointer-events-auto">
-        <div className="bg-[var(--card)]/95 dark:bg-[#24120B]/95 backdrop-blur-md rounded-2xl sm:rounded-3xl border border-[var(--border)] dark:border-[#522918] p-3 sm:p-5 shadow-2xl space-y-2 sm:space-y-3">
-          
-          {/* Status & Delivery Charge Row */}
+      {/* ── 3. BOTTOM DELIVERY SUMMARY & CONFIRM SHEET (NEVER CLIPPED) ── */}
+      <div className="shrink-0 z-30 bg-[var(--card)] dark:bg-[#24120B] border-t border-[var(--border)] dark:border-[#522918] px-3 sm:px-6 py-2.5 sm:py-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-8px_24px_rgba(0,0,0,0.18)]">
+        <div className="max-w-3xl mx-auto space-y-2 sm:space-y-3">
+
+          {/* Status & Distance Row */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               {isOutOfRadius ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 text-[11px] sm:text-sm font-semibold border border-red-300 dark:border-red-800">
-                  <AlertCircle size={13} className="sm:size-4" />
-                  <span>Outside 30 KM Zone</span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 text-[11px] sm:text-xs font-semibold border border-red-300 dark:border-red-800">
+                  <AlertCircle size={13} />
+                  <span>Outside {DELIVERY_RADIUS_KM} KM Zone</span>
                 </span>
               ) : isAtShop ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 text-[11px] sm:text-sm font-semibold border border-amber-300 dark:border-amber-800">
-                  <Store size={13} className="sm:size-4" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 text-[11px] sm:text-xs font-semibold border border-amber-300 dark:border-amber-800">
+                  <Store size={13} />
                   <span>Bakery Shop Location</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] sm:text-sm font-semibold border border-emerald-300 dark:border-emerald-800">
-                  <Check size={13} className="stroke-[3] sm:size-4" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] sm:text-xs font-semibold border border-emerald-300 dark:border-emerald-800">
+                  <Check size={13} className="stroke-[3]" />
                   <span>Delivery Available</span>
                 </span>
               )}
 
               {addressDetails.pincode && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full bg-surface dark:bg-[#3D1E12] text-[11px] sm:text-sm font-bold text-[var(--muted)] dark:text-[#E6B25A] border border-[var(--border)] dark:border-[#5A2C1A]">
-                  <MapPin size={11} className="sm:size-3.5" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-surface dark:bg-[#3D1E12] text-[11px] sm:text-xs font-bold text-[var(--muted)] dark:text-[#E6B25A] border border-[var(--border)] dark:border-[#5A2C1A]">
+                  <MapPin size={11} />
                   <span>PIN: {addressDetails.pincode}</span>
                 </span>
               )}
             </div>
 
             <div className="text-right">
-              <span className={`text-xs sm:text-base font-bold ${isOutOfRadius ? 'text-red-500' : isAtShop ? 'text-amber-600' : 'text-[var(--heading)] dark:text-[#E6B25A]'}`}>
-                {isAtShop ? 'Shop (0.0 km)' : isCalculatingRoute ? 'Calculating driving route…' : routeError || `${distance?.toFixed(1)} km • ₹${deliveryFee} Delivery`}
+              <span className={`text-xs sm:text-sm font-bold ${isOutOfRadius ? 'text-red-500' : isAtShop ? 'text-amber-600' : 'text-[var(--heading)] dark:text-[#E6B25A]'}`}>
+                {isAtShop ? 'Shop (0.0 km)' : isCalculatingRoute ? 'Calculating route…' : routeError || `${distance?.toFixed(1)} km • ₹${deliveryFee} Delivery`}
               </span>
             </div>
           </div>
 
-          {/* Formatted Address Box */}
-          <div className="flex items-start gap-2.5 sm:gap-3 bg-surface/80 dark:bg-[#1A0C08] border border-[var(--border)]/80 dark:border-[#4D2819] rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
-            <div className={`p-2 sm:p-2.5 rounded-lg sm:rounded-xl shrink-0 mt-0.5 ${
-              isOutOfRadius 
-                ? 'bg-red-100 dark:bg-red-950/60 text-red-600' 
-                : isAtShop 
-                ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-600' 
-                : 'bg-[#E6B25A]/15 text-[#E6B25A]'
-            }`}>
-              {isGeocoding ? (
-                <Loader2 size={16} className="animate-spin text-[#E6B25A] sm:size-5" />
-              ) : (
-                <MapPin size={16} className="sm:size-5" />
-              )}
-            </div>
-            
-            <div className="min-w-0 flex-1">
-              <p className="text-xs sm:text-base font-bold text-[var(--heading)] dark:text-[#FFFFFF] truncate leading-tight">
-                {addressDetails.primary || 'Selected Delivery Location'}
-              </p>
-              <p className="text-[11px] sm:text-sm text-[var(--muted)] dark:text-[#D6BE9F] font-normal line-clamp-1 mt-0.5 leading-snug">
-                {addressDetails.secondary || addressDetails.fullAddress}
-              </p>
-            </div>
-          </div>
+          {/* Address Summary + Confirm Button Row (side-by-side on desktop, stacked on mobile) */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 bg-surface/80 dark:bg-[#1A0C08] border border-[var(--border)]/80 dark:border-[#4D2819] rounded-xl px-3 py-2 flex-1 min-w-0">
+              <div className={`p-1.5 rounded-lg shrink-0 ${
+                isOutOfRadius
+                  ? 'bg-red-100 dark:bg-red-950/60 text-red-600'
+                  : isAtShop
+                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-600'
+                  : 'bg-[#E6B25A]/15 text-[#E6B25A]'
+              }`}>
+                {isGeocoding ? (
+                  <Loader2 size={16} className="animate-spin text-[#E6B25A]" />
+                ) : (
+                  <MapPin size={16} />
+                )}
+              </div>
 
-          {/* Confirm Delivery Location Button */}
-          <button 
-            type="button"
-            onClick={isAtShop ? handleUseCurrentLocation : handleConfirm}
-            disabled={isGeocoding || isCalculatingRoute || distance == null || Boolean(routeError) || isOutOfRadius}
-            className={`w-full py-3 sm:py-4 px-4 sm:px-6 rounded-xl sm:rounded-2xl font-bold text-xs sm:text-base uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-md active:scale-98 cursor-pointer ${
-              isOutOfRadius
-                ? 'bg-red-600 text-white cursor-not-allowed opacity-80'
-                : isAtShop
-                ? 'bg-amber-500 hover:bg-amber-400 text-[#1A0C08] font-bold'
-                : 'bg-gradient-to-r from-[#E6B25A] to-[#D49F47] hover:from-[#f0bc62] hover:to-[#e0ab52] text-[#1A0C08] shadow-[#E6B25A]/25'
-            }`}
-          >
-            {isAtShop ? (
-              <span>Use Current Location or Select Area</span>
-            ) : isOutOfRadius ? (
-              <span>Outside 30 KM Delivery Limit</span>
-            ) : (
-              <span>Confirm Delivery Location (₹{deliveryFee})</span>
-            )}
-          </button>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs sm:text-sm font-bold text-[var(--heading)] dark:text-[#FFFFFF] truncate leading-tight">
+                  {addressDetails.primary || 'Selected Delivery Location'}
+                </p>
+                <p className="text-[11px] text-[var(--muted)] dark:text-[#D6BE9F] truncate leading-snug">
+                  {addressDetails.secondary || addressDetails.fullAddress}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={isAtShop ? handleUseCurrentLocation : handleConfirm}
+              disabled={isGeocoding || isCalculatingRoute || distance == null || Boolean(routeError) || isOutOfRadius}
+              className={`w-full sm:w-auto sm:min-w-[240px] py-3 sm:py-3.5 px-5 rounded-xl font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-md active:scale-98 shrink-0 ${
+                isOutOfRadius
+                  ? 'bg-red-600 text-white cursor-not-allowed opacity-80'
+                  : isAtShop
+                  ? 'bg-amber-500 hover:bg-amber-400 text-[#1A0C08] font-bold cursor-pointer'
+                  : 'bg-gradient-to-r from-[#E6B25A] to-[#D49F47] hover:from-[#f0bc62] hover:to-[#e0ab52] text-[#1A0C08] shadow-[#E6B25A]/25 cursor-pointer disabled:opacity-60'
+              }`}
+            >
+              {isAtShop ? (
+                <span>Use My Current Location</span>
+              ) : isOutOfRadius ? (
+                <span>Outside {DELIVERY_RADIUS_KM} KM Limit</span>
+              ) : (
+                <span>Confirm Location (₹{deliveryFee})</span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
-
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default MapSelector;

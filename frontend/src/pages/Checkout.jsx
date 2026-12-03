@@ -582,7 +582,7 @@ const Checkout = () => {
           setDeliveryFee(match.deliveryFee);
           setLocationValid(match.isWithinRadius);
           if (!match.isWithinRadius) {
-            setLocationError('This pincode is outside our 30km delivery radius in Coimbatore.');
+            setLocationError('This pincode is outside our 25km delivery radius in Coimbatore.');
           } else {
             setLocationError('');
           }
@@ -646,7 +646,7 @@ const Checkout = () => {
 
       if (dist > DELIVERY_RADIUS_KM) {
         setLocationValid(false);
-        setLocationError('Delivery is available only inside Coimbatore (within 30km).');
+        setLocationError('Delivery is available only inside Coimbatore (within 25km).');
         setIsCalculatingDelivery(false);
         return;
       }
@@ -655,6 +655,7 @@ const Checkout = () => {
         const res = await fetch(
           `https://nominatim.openstreetmap.org/reverse?format=json&lat=${deliveryInfo.position.lat}&lon=${deliveryInfo.position.lng}`
         );
+        if (!res.ok) throw new Error('Nominatim unavailable');
         const data = await res.json();
         if (cancelled) return;
         if (!(data.display_name || '').toLowerCase().includes('coimbatore')) {
@@ -667,8 +668,16 @@ const Checkout = () => {
         setLocationError('');
       } catch {
         if (cancelled) return;
-        setLocationValid(false);
-        setLocationError('Unable to verify that this address is inside Coimbatore. Please try again.');
+        const posLat = Number(deliveryInfo.position.lat);
+        const posLng = Number(deliveryInfo.position.lng);
+        const inCbeBounds = posLat >= 10.65 && posLat <= 11.45 && posLng >= 76.6 && posLng <= 77.35;
+        if (inCbeBounds && dist <= DELIVERY_RADIUS_KM) {
+          setLocationValid(true);
+          setLocationError('');
+        } else {
+          setLocationValid(false);
+          setLocationError('Delivery available only inside Coimbatore service area.');
+        }
       } finally {
         if (!cancelled) setIsCalculatingDelivery(false);
       }
@@ -774,7 +783,7 @@ const Checkout = () => {
         return;
       }
       if (!locationValid) {
-        toast.error(locationError || 'Delivery address is outside Coimbatore 30km radius');
+        toast.error(locationError || 'Delivery address is outside Coimbatore 25km radius');
         return;
       }
     }

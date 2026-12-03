@@ -117,7 +117,7 @@ const computePricing = async ({ cartItems, addressLat, addressLng, pincode, disc
   }
 
   if (isDelivery && !geoResult.isWithinServiceRadius) {
-    throw new AppError('Delivery is available only inside the Coimbatore 30 km service area.', 400);
+    throw new AppError('Delivery is available only inside the Coimbatore 25 km service area.', 400);
   }
 
   const deliveryCharge = isDelivery ? geoResult.deliveryCharge : 0;

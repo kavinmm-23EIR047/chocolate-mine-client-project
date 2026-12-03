@@ -5,7 +5,7 @@
 
 const SHOP_LAT = Number(process.env.SHOP_LAT ?? 11.004650612472016);
 const SHOP_LNG = Number(process.env.SHOP_LNG ?? 76.9752329387344);
-const MAX_DELIVERY_RADIUS_KM = Number(process.env.DELIVERY_RADIUS_KM ?? 30);
+const MAX_DELIVERY_RADIUS_KM = Number(process.env.DELIVERY_RADIUS_KM ?? 25);
 const GEO_USER_AGENT = 'TheChocolateMine/1.0 (+https://thechocolatemine.in)';
 const reverseGeocodeCache = new Map();
 const pendingReverseGeocodes = new Map();
@@ -216,7 +216,7 @@ const isInsideCoimbatore = async (lat, lng, pincode = '') => {
       return isInside;
     } catch (err) {
       // OpenStreetMap Nominatim frequently rate-limits or blocks shared cloud IPs (403/429/timeout).
-      // Use local bounds + 30km Coimbatore radius fallback instead of failing checkout with 503.
+      // Use local bounds + 25km Coimbatore radius fallback instead of failing checkout with 503.
       console.warn(`⚠️ Nominatim verification fallback used (${err.message})`);
       return localFallbackInside;
     } finally {

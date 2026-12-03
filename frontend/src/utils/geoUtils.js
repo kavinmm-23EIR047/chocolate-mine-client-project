@@ -6,7 +6,7 @@
 
 export const SHOP_LAT = Number(import.meta.env.VITE_SHOP_LAT) || 11.004650612472016;
 export const SHOP_LNG = Number(import.meta.env.VITE_SHOP_LNG) || 76.9752329387344;
-export const DELIVERY_RADIUS_KM = Number(import.meta.env.VITE_DELIVERY_RADIUS_KM) || 30;
+export const DELIVERY_RADIUS_KM = Number(import.meta.env.VITE_DELIVERY_RADIUS_KM) || 25;
 
 // Comprehensive database of Coimbatore postal codes with centroid coordinates
 export const COIMBATORE_PINCODES = {
@@ -119,26 +119,29 @@ export const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
   return R * c;
 };
 
-/** Return driving-route distance in km, using the same OSRM router as checkout pricing. */
+/** Return driving-route distance in km, using OSRM with a Haversine road-factor fallback. */
 export const calculateDrivingDistanceKm = async (lat, lng) => {
   const targetLat = Number(lat);
   const targetLng = Number(lng);
-  if (!Number.isFinite(targetLat) || !Number.isFinite(targetLng)) {
+  if (!Number.isFinite(targetLat) || !Number.isFinite(targetLng) || targetLat === 0 || targetLng === 0) {
     throw new Error('A valid delivery location is required.');
   }
 
-  if (targetLat === SHOP_LAT && targetLng === SHOP_LNG) return 0;
+  const straightLineKm = calculateDistanceKm(SHOP_LAT, SHOP_LNG, targetLat, targetLng);
+  if (straightLineKm === 0) return 0;
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
+  const timeout = setTimeout(() => controller.abort(), 5000);
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${SHOP_LNG},${SHOP_LAT};${targetLng},${targetLat}?overview=false&steps=false`;
     const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error('Route lookup failed.');
+    if (!response.ok) throw new Error(`Route lookup HTTP ${response.status}`);
     const data = await response.json();
     const meters = data?.code === 'Ok' ? Number(data.routes?.[0]?.distance) : NaN;
     if (!Number.isFinite(meters) || meters < 0) throw new Error('No drivable route was found.');
     return meters / 1000;
+  } catch {
+    return Math.round(straightLineKm * 1.25 * 100) / 100;
   } finally {
     clearTimeout(timeout);
   }

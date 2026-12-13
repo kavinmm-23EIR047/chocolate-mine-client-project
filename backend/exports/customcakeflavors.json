@@ -1,0 +1,1371 @@
+[
+  {
+    "_id": "6a22ca5fb12c8944e9da5d74",
+    "name": "Classic Vanilla",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1040,
+        "_id": "6a22ca5fb12c8944e9da5d75"
+      },
+      {
+        "kg": 1.5,
+        "price": 1560,
+        "_id": "6a22ca5fb12c8944e9da5d76"
+      },
+      {
+        "kg": 2,
+        "price": 2080,
+        "_id": "6a22ca5fb12c8944e9da5d77"
+      },
+      {
+        "kg": 2.5,
+        "price": 2600,
+        "_id": "6a22ca5fb12c8944e9da5d78"
+      },
+      {
+        "kg": 3,
+        "price": 3120,
+        "_id": "6a22ca5fb12c8944e9da5d79"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.084Z",
+    "updatedAt": "2026-06-05T13:08:47.084Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5d7a",
+    "name": "White Forest",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1120,
+        "_id": "6a22ca5fb12c8944e9da5d7b"
+      },
+      {
+        "kg": 1.5,
+        "price": 1680,
+        "_id": "6a22ca5fb12c8944e9da5d7c"
+      },
+      {
+        "kg": 2,
+        "price": 2240,
+        "_id": "6a22ca5fb12c8944e9da5d7d"
+      },
+      {
+        "kg": 2.5,
+        "price": 2800,
+        "_id": "6a22ca5fb12c8944e9da5d7e"
+      },
+      {
+        "kg": 3,
+        "price": 3360,
+        "_id": "6a22ca5fb12c8944e9da5d7f"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.087Z",
+    "updatedAt": "2026-06-05T13:08:47.087Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5d80",
+    "name": "Butterscotch",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1220,
+        "_id": "6a22ca5fb12c8944e9da5d81"
+      },
+      {
+        "kg": 1.5,
+        "price": 1830,
+        "_id": "6a22ca5fb12c8944e9da5d82"
+      },
+      {
+        "kg": 2,
+        "price": 2440,
+        "_id": "6a22ca5fb12c8944e9da5d83"
+      },
+      {
+        "kg": 2.5,
+        "price": 3050,
+        "_id": "6a22ca5fb12c8944e9da5d84"
+      },
+      {
+        "kg": 3,
+        "price": 3660,
+        "_id": "6a22ca5fb12c8944e9da5d85"
+      }
+    ],
+    "image": null,
+    "isActive": false,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.087Z",
+    "updatedAt": "2026-06-27T07:29:40.036Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5d86",
+    "name": "Fresh Pineapple",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1300,
+        "_id": "6a22ca5fb12c8944e9da5d87"
+      },
+      {
+        "kg": 1.5,
+        "price": 1950,
+        "_id": "6a22ca5fb12c8944e9da5d88"
+      },
+      {
+        "kg": 2,
+        "price": 2600,
+        "_id": "6a22ca5fb12c8944e9da5d89"
+      },
+      {
+        "kg": 2.5,
+        "price": 3250,
+        "_id": "6a22ca5fb12c8944e9da5d8a"
+      },
+      {
+        "kg": 3,
+        "price": 3900,
+        "_id": "6a22ca5fb12c8944e9da5d8b"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.087Z",
+    "updatedAt": "2026-06-05T13:08:47.087Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5d8c",
+    "name": "Fruits & Nuts",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1380,
+        "_id": "6a22ca5fb12c8944e9da5d8d"
+      },
+      {
+        "kg": 1.5,
+        "price": 2070,
+        "_id": "6a22ca5fb12c8944e9da5d8e"
+      },
+      {
+        "kg": 2,
+        "price": 2760,
+        "_id": "6a22ca5fb12c8944e9da5d8f"
+      },
+      {
+        "kg": 2.5,
+        "price": 3450,
+        "_id": "6a22ca5fb12c8944e9da5d90"
+      },
+      {
+        "kg": 3,
+        "price": 4140,
+        "_id": "6a22ca5fb12c8944e9da5d91"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.088Z",
+    "updatedAt": "2026-06-05T13:08:47.088Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5d92",
+    "name": "Honey & Almond",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1380,
+        "_id": "6a22ca5fb12c8944e9da5d93"
+      },
+      {
+        "kg": 1.5,
+        "price": 2070,
+        "_id": "6a22ca5fb12c8944e9da5d94"
+      },
+      {
+        "kg": 2,
+        "price": 2760,
+        "_id": "6a22ca5fb12c8944e9da5d95"
+      },
+      {
+        "kg": 2.5,
+        "price": 3450,
+        "_id": "6a22ca5fb12c8944e9da5d96"
+      },
+      {
+        "kg": 3,
+        "price": 4140,
+        "_id": "6a22ca5fb12c8944e9da5d97"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.088Z",
+    "updatedAt": "2026-06-05T13:08:47.088Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5d98",
+    "name": "Rose Milk",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1380,
+        "_id": "6a22ca5fb12c8944e9da5d99"
+      },
+      {
+        "kg": 1.5,
+        "price": 2070,
+        "_id": "6a22ca5fb12c8944e9da5d9a"
+      },
+      {
+        "kg": 2,
+        "price": 2760,
+        "_id": "6a22ca5fb12c8944e9da5d9b"
+      },
+      {
+        "kg": 2.5,
+        "price": 3450,
+        "_id": "6a22ca5fb12c8944e9da5d9c"
+      },
+      {
+        "kg": 3,
+        "price": 4140,
+        "_id": "6a22ca5fb12c8944e9da5d9d"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.088Z",
+    "updatedAt": "2026-06-05T13:08:47.088Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5d9e",
+    "name": "Filter Coffee",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1460,
+        "_id": "6a22ca5fb12c8944e9da5d9f"
+      },
+      {
+        "kg": 1.5,
+        "price": 2190,
+        "_id": "6a22ca5fb12c8944e9da5da0"
+      },
+      {
+        "kg": 2,
+        "price": 2920,
+        "_id": "6a22ca5fb12c8944e9da5da1"
+      },
+      {
+        "kg": 2.5,
+        "price": 3650,
+        "_id": "6a22ca5fb12c8944e9da5da2"
+      },
+      {
+        "kg": 3,
+        "price": 4380,
+        "_id": "6a22ca5fb12c8944e9da5da3"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.088Z",
+    "updatedAt": "2026-06-05T13:08:47.088Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5da4",
+    "name": "Gulab Jamun",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1540,
+        "_id": "6a22ca5fb12c8944e9da5da5"
+      },
+      {
+        "kg": 1.5,
+        "price": 2310,
+        "_id": "6a22ca5fb12c8944e9da5da6"
+      },
+      {
+        "kg": 2,
+        "price": 3080,
+        "_id": "6a22ca5fb12c8944e9da5da7"
+      },
+      {
+        "kg": 2.5,
+        "price": 3850,
+        "_id": "6a22ca5fb12c8944e9da5da8"
+      },
+      {
+        "kg": 3,
+        "price": 4620,
+        "_id": "6a22ca5fb12c8944e9da5da9"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.088Z",
+    "updatedAt": "2026-06-05T13:08:47.088Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5daa",
+    "name": "Rose & Lychee",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1560,
+        "_id": "6a22ca5fb12c8944e9da5dab"
+      },
+      {
+        "kg": 1.5,
+        "price": 2340,
+        "_id": "6a22ca5fb12c8944e9da5dac"
+      },
+      {
+        "kg": 2,
+        "price": 3120,
+        "_id": "6a22ca5fb12c8944e9da5dad"
+      },
+      {
+        "kg": 2.5,
+        "price": 3900,
+        "_id": "6a22ca5fb12c8944e9da5dae"
+      },
+      {
+        "kg": 3,
+        "price": 4680,
+        "_id": "6a22ca5fb12c8944e9da5daf"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5db0",
+    "name": "Honey & Lychee",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1560,
+        "_id": "6a22ca5fb12c8944e9da5db1"
+      },
+      {
+        "kg": 1.5,
+        "price": 2340,
+        "_id": "6a22ca5fb12c8944e9da5db2"
+      },
+      {
+        "kg": 2,
+        "price": 3120,
+        "_id": "6a22ca5fb12c8944e9da5db3"
+      },
+      {
+        "kg": 2.5,
+        "price": 3900,
+        "_id": "6a22ca5fb12c8944e9da5db4"
+      },
+      {
+        "kg": 3,
+        "price": 4680,
+        "_id": "6a22ca5fb12c8944e9da5db5"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5db6",
+    "name": "Vancho",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1660,
+        "_id": "6a22ca5fb12c8944e9da5db7"
+      },
+      {
+        "kg": 1.5,
+        "price": 2490,
+        "_id": "6a22ca5fb12c8944e9da5db8"
+      },
+      {
+        "kg": 2,
+        "price": 3320,
+        "_id": "6a22ca5fb12c8944e9da5db9"
+      },
+      {
+        "kg": 2.5,
+        "price": 4150,
+        "_id": "6a22ca5fb12c8944e9da5dba"
+      },
+      {
+        "kg": 3,
+        "price": 4980,
+        "_id": "6a22ca5fb12c8944e9da5dbb"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5dbc",
+    "name": "Royal Gulkand",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1660,
+        "_id": "6a22ca5fb12c8944e9da5dbd"
+      },
+      {
+        "kg": 1.5,
+        "price": 2490,
+        "_id": "6a22ca5fb12c8944e9da5dbe"
+      },
+      {
+        "kg": 2,
+        "price": 3320,
+        "_id": "6a22ca5fb12c8944e9da5dbf"
+      },
+      {
+        "kg": 2.5,
+        "price": 4150,
+        "_id": "6a22ca5fb12c8944e9da5dc0"
+      },
+      {
+        "kg": 3,
+        "price": 4980,
+        "_id": "6a22ca5fb12c8944e9da5dc1"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5dc2",
+    "name": "Rasmalai",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1700,
+        "_id": "6a22ca5fb12c8944e9da5dc3"
+      },
+      {
+        "kg": 1.5,
+        "price": 2550,
+        "_id": "6a22ca5fb12c8944e9da5dc4"
+      },
+      {
+        "kg": 2,
+        "price": 3400,
+        "_id": "6a22ca5fb12c8944e9da5dc5"
+      },
+      {
+        "kg": 2.5,
+        "price": 4250,
+        "_id": "6a22ca5fb12c8944e9da5dc6"
+      },
+      {
+        "kg": 3,
+        "price": 5100,
+        "_id": "6a22ca5fb12c8944e9da5dc7"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5dc8",
+    "name": "English Toffee",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1740,
+        "_id": "6a22ca5fb12c8944e9da5dc9"
+      },
+      {
+        "kg": 1.5,
+        "price": 2610,
+        "_id": "6a22ca5fb12c8944e9da5dca"
+      },
+      {
+        "kg": 2,
+        "price": 3480,
+        "_id": "6a22ca5fb12c8944e9da5dcb"
+      },
+      {
+        "kg": 2.5,
+        "price": 4350,
+        "_id": "6a22ca5fb12c8944e9da5dcc"
+      },
+      {
+        "kg": 3,
+        "price": 5220,
+        "_id": "6a22ca5fb12c8944e9da5dcd"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5dce",
+    "name": "Fresh Strawberry",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1740,
+        "_id": "6a22ca5fb12c8944e9da5dcf"
+      },
+      {
+        "kg": 1.5,
+        "price": 2610,
+        "_id": "6a22ca5fb12c8944e9da5dd0"
+      },
+      {
+        "kg": 2,
+        "price": 3480,
+        "_id": "6a22ca5fb12c8944e9da5dd1"
+      },
+      {
+        "kg": 2.5,
+        "price": 4350,
+        "_id": "6a22ca5fb12c8944e9da5dd2"
+      },
+      {
+        "kg": 3,
+        "price": 5220,
+        "_id": "6a22ca5fb12c8944e9da5dd3"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5dd4",
+    "name": "Lotus Biscoff",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1780,
+        "_id": "6a22ca5fb12c8944e9da5dd5"
+      },
+      {
+        "kg": 1.5,
+        "price": 2670,
+        "_id": "6a22ca5fb12c8944e9da5dd6"
+      },
+      {
+        "kg": 2,
+        "price": 3560,
+        "_id": "6a22ca5fb12c8944e9da5dd7"
+      },
+      {
+        "kg": 2.5,
+        "price": 4450,
+        "_id": "6a22ca5fb12c8944e9da5dd8"
+      },
+      {
+        "kg": 3,
+        "price": 5340,
+        "_id": "6a22ca5fb12c8944e9da5dd9"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5dda",
+    "name": "Fresh Blueberry",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1780,
+        "_id": "6a22ca5fb12c8944e9da5ddb"
+      },
+      {
+        "kg": 1.5,
+        "price": 2670,
+        "_id": "6a22ca5fb12c8944e9da5ddc"
+      },
+      {
+        "kg": 2,
+        "price": 3560,
+        "_id": "6a22ca5fb12c8944e9da5ddd"
+      },
+      {
+        "kg": 2.5,
+        "price": 4450,
+        "_id": "6a22ca5fb12c8944e9da5dde"
+      },
+      {
+        "kg": 3,
+        "price": 5340,
+        "_id": "6a22ca5fb12c8944e9da5ddf"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5de0",
+    "name": "Very Berry",
+    "category": "Vanilla Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1900,
+        "_id": "6a22ca5fb12c8944e9da5de1"
+      },
+      {
+        "kg": 1.5,
+        "price": 2850,
+        "_id": "6a22ca5fb12c8944e9da5de2"
+      },
+      {
+        "kg": 2,
+        "price": 3800,
+        "_id": "6a22ca5fb12c8944e9da5de3"
+      },
+      {
+        "kg": 2.5,
+        "price": 4750,
+        "_id": "6a22ca5fb12c8944e9da5de4"
+      },
+      {
+        "kg": 3,
+        "price": 5700,
+        "_id": "6a22ca5fb12c8944e9da5de5"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5de6",
+    "name": "Black Forest",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1120,
+        "_id": "6a22ca5fb12c8944e9da5de7"
+      },
+      {
+        "kg": 1.5,
+        "price": 1680,
+        "_id": "6a22ca5fb12c8944e9da5de8"
+      },
+      {
+        "kg": 2,
+        "price": 2240,
+        "_id": "6a22ca5fb12c8944e9da5de9"
+      },
+      {
+        "kg": 2.5,
+        "price": 2800,
+        "_id": "6a22ca5fb12c8944e9da5dea"
+      },
+      {
+        "kg": 3,
+        "price": 3360,
+        "_id": "6a22ca5fb12c8944e9da5deb"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5dec",
+    "name": "Choco Fudge",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1220,
+        "_id": "6a22ca5fb12c8944e9da5ded"
+      },
+      {
+        "kg": 1.5,
+        "price": 1830,
+        "_id": "6a22ca5fb12c8944e9da5dee"
+      },
+      {
+        "kg": 2,
+        "price": 2440,
+        "_id": "6a22ca5fb12c8944e9da5def"
+      },
+      {
+        "kg": 2.5,
+        "price": 3050,
+        "_id": "6a22ca5fb12c8944e9da5df0"
+      },
+      {
+        "kg": 3,
+        "price": 3660,
+        "_id": "6a22ca5fb12c8944e9da5df1"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.089Z",
+    "updatedAt": "2026-06-05T13:08:47.089Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5df2",
+    "name": "Choco Truffle",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1340,
+        "_id": "6a22ca5fb12c8944e9da5df3"
+      },
+      {
+        "kg": 1.5,
+        "price": 2010,
+        "_id": "6a22ca5fb12c8944e9da5df4"
+      },
+      {
+        "kg": 2,
+        "price": 2680,
+        "_id": "6a22ca5fb12c8944e9da5df5"
+      },
+      {
+        "kg": 2.5,
+        "price": 3350,
+        "_id": "6a22ca5fb12c8944e9da5df6"
+      },
+      {
+        "kg": 3,
+        "price": 4020,
+        "_id": "6a22ca5fb12c8944e9da5df7"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5df8",
+    "name": "Choco Oreo",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1340,
+        "_id": "6a22ca5fb12c8944e9da5df9"
+      },
+      {
+        "kg": 1.5,
+        "price": 2010,
+        "_id": "6a22ca5fb12c8944e9da5dfa"
+      },
+      {
+        "kg": 2,
+        "price": 2680,
+        "_id": "6a22ca5fb12c8944e9da5dfb"
+      },
+      {
+        "kg": 2.5,
+        "price": 3350,
+        "_id": "6a22ca5fb12c8944e9da5dfc"
+      },
+      {
+        "kg": 3,
+        "price": 4020,
+        "_id": "6a22ca5fb12c8944e9da5dfd"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5dfe",
+    "name": "Choco Caramel",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1380,
+        "_id": "6a22ca5fb12c8944e9da5dff"
+      },
+      {
+        "kg": 1.5,
+        "price": 2070,
+        "_id": "6a22ca5fb12c8944e9da5e00"
+      },
+      {
+        "kg": 2,
+        "price": 2760,
+        "_id": "6a22ca5fb12c8944e9da5e01"
+      },
+      {
+        "kg": 2.5,
+        "price": 3450,
+        "_id": "6a22ca5fb12c8944e9da5e02"
+      },
+      {
+        "kg": 3,
+        "price": 4140,
+        "_id": "6a22ca5fb12c8944e9da5e03"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e04",
+    "name": "Mocha Walnut",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1380,
+        "_id": "6a22ca5fb12c8944e9da5e05"
+      },
+      {
+        "kg": 1.5,
+        "price": 2070,
+        "_id": "6a22ca5fb12c8944e9da5e06"
+      },
+      {
+        "kg": 2,
+        "price": 2760,
+        "_id": "6a22ca5fb12c8944e9da5e07"
+      },
+      {
+        "kg": 2.5,
+        "price": 3450,
+        "_id": "6a22ca5fb12c8944e9da5e08"
+      },
+      {
+        "kg": 3,
+        "price": 4140,
+        "_id": "6a22ca5fb12c8944e9da5e09"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e0a",
+    "name": "Death By Chocolate",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1500,
+        "_id": "6a22ca5fb12c8944e9da5e0b"
+      },
+      {
+        "kg": 1.5,
+        "price": 2250,
+        "_id": "6a22ca5fb12c8944e9da5e0c"
+      },
+      {
+        "kg": 2,
+        "price": 3000,
+        "_id": "6a22ca5fb12c8944e9da5e0d"
+      },
+      {
+        "kg": 2.5,
+        "price": 3750,
+        "_id": "6a22ca5fb12c8944e9da5e0e"
+      },
+      {
+        "kg": 3,
+        "price": 4500,
+        "_id": "6a22ca5fb12c8944e9da5e0f"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e10",
+    "name": "Choco Bounty",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1500,
+        "_id": "6a22ca5fb12c8944e9da5e11"
+      },
+      {
+        "kg": 1.5,
+        "price": 2250,
+        "_id": "6a22ca5fb12c8944e9da5e12"
+      },
+      {
+        "kg": 2,
+        "price": 3000,
+        "_id": "6a22ca5fb12c8944e9da5e13"
+      },
+      {
+        "kg": 2.5,
+        "price": 3750,
+        "_id": "6a22ca5fb12c8944e9da5e14"
+      },
+      {
+        "kg": 3,
+        "price": 4500,
+        "_id": "6a22ca5fb12c8944e9da5e15"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e16",
+    "name": "Choco Orange",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1540,
+        "_id": "6a22ca5fb12c8944e9da5e17"
+      },
+      {
+        "kg": 1.5,
+        "price": 2310,
+        "_id": "6a22ca5fb12c8944e9da5e18"
+      },
+      {
+        "kg": 2,
+        "price": 3080,
+        "_id": "6a22ca5fb12c8944e9da5e19"
+      },
+      {
+        "kg": 2.5,
+        "price": 3850,
+        "_id": "6a22ca5fb12c8944e9da5e1a"
+      },
+      {
+        "kg": 3,
+        "price": 4620,
+        "_id": "6a22ca5fb12c8944e9da5e1b"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e1c",
+    "name": "Choco Hazelnut",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1560,
+        "_id": "6a22ca5fb12c8944e9da5e1d"
+      },
+      {
+        "kg": 1.5,
+        "price": 2340,
+        "_id": "6a22ca5fb12c8944e9da5e1e"
+      },
+      {
+        "kg": 2,
+        "price": 3120,
+        "_id": "6a22ca5fb12c8944e9da5e1f"
+      },
+      {
+        "kg": 2.5,
+        "price": 3900,
+        "_id": "6a22ca5fb12c8944e9da5e20"
+      },
+      {
+        "kg": 3,
+        "price": 4680,
+        "_id": "6a22ca5fb12c8944e9da5e21"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e22",
+    "name": "Nutty Truffle",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1560,
+        "_id": "6a22ca5fb12c8944e9da5e23"
+      },
+      {
+        "kg": 1.5,
+        "price": 2340,
+        "_id": "6a22ca5fb12c8944e9da5e24"
+      },
+      {
+        "kg": 2,
+        "price": 3120,
+        "_id": "6a22ca5fb12c8944e9da5e25"
+      },
+      {
+        "kg": 2.5,
+        "price": 3900,
+        "_id": "6a22ca5fb12c8944e9da5e26"
+      },
+      {
+        "kg": 3,
+        "price": 4680,
+        "_id": "6a22ca5fb12c8944e9da5e27"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e28",
+    "name": "Choco Strawberry",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1740,
+        "_id": "6a22ca5fb12c8944e9da5e29"
+      },
+      {
+        "kg": 1.5,
+        "price": 2610,
+        "_id": "6a22ca5fb12c8944e9da5e2a"
+      },
+      {
+        "kg": 2,
+        "price": 3480,
+        "_id": "6a22ca5fb12c8944e9da5e2b"
+      },
+      {
+        "kg": 2.5,
+        "price": 4350,
+        "_id": "6a22ca5fb12c8944e9da5e2c"
+      },
+      {
+        "kg": 3,
+        "price": 5220,
+        "_id": "6a22ca5fb12c8944e9da5e2d"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e2e",
+    "name": "Choco Blueberry",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1780,
+        "_id": "6a22ca5fb12c8944e9da5e2f"
+      },
+      {
+        "kg": 1.5,
+        "price": 2670,
+        "_id": "6a22ca5fb12c8944e9da5e30"
+      },
+      {
+        "kg": 2,
+        "price": 3560,
+        "_id": "6a22ca5fb12c8944e9da5e31"
+      },
+      {
+        "kg": 2.5,
+        "price": 4450,
+        "_id": "6a22ca5fb12c8944e9da5e32"
+      },
+      {
+        "kg": 3,
+        "price": 5340,
+        "_id": "6a22ca5fb12c8944e9da5e33"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e34",
+    "name": "Kinder Bueno",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1780,
+        "_id": "6a22ca5fb12c8944e9da5e35"
+      },
+      {
+        "kg": 1.5,
+        "price": 2670,
+        "_id": "6a22ca5fb12c8944e9da5e36"
+      },
+      {
+        "kg": 2,
+        "price": 3560,
+        "_id": "6a22ca5fb12c8944e9da5e37"
+      },
+      {
+        "kg": 2.5,
+        "price": 4450,
+        "_id": "6a22ca5fb12c8944e9da5e38"
+      },
+      {
+        "kg": 3,
+        "price": 5340,
+        "_id": "6a22ca5fb12c8944e9da5e39"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e3a",
+    "name": "Choco Biscoff",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1780,
+        "_id": "6a22ca5fb12c8944e9da5e3b"
+      },
+      {
+        "kg": 1.5,
+        "price": 2670,
+        "_id": "6a22ca5fb12c8944e9da5e3c"
+      },
+      {
+        "kg": 2,
+        "price": 3560,
+        "_id": "6a22ca5fb12c8944e9da5e3d"
+      },
+      {
+        "kg": 2.5,
+        "price": 4450,
+        "_id": "6a22ca5fb12c8944e9da5e3e"
+      },
+      {
+        "kg": 3,
+        "price": 5340,
+        "_id": "6a22ca5fb12c8944e9da5e3f"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e40",
+    "name": "Choco Ferrero",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1860,
+        "_id": "6a22ca5fb12c8944e9da5e41"
+      },
+      {
+        "kg": 1.5,
+        "price": 2790,
+        "_id": "6a22ca5fb12c8944e9da5e42"
+      },
+      {
+        "kg": 2,
+        "price": 3720,
+        "_id": "6a22ca5fb12c8944e9da5e43"
+      },
+      {
+        "kg": 2.5,
+        "price": 4650,
+        "_id": "6a22ca5fb12c8944e9da5e44"
+      },
+      {
+        "kg": 3,
+        "price": 5580,
+        "_id": "6a22ca5fb12c8944e9da5e45"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.090Z",
+    "updatedAt": "2026-06-05T13:08:47.090Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e46",
+    "name": "Choco Pistachio",
+    "category": "Chocolate Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1900,
+        "_id": "6a22ca5fb12c8944e9da5e47"
+      },
+      {
+        "kg": 1.5,
+        "price": 2850,
+        "_id": "6a22ca5fb12c8944e9da5e48"
+      },
+      {
+        "kg": 2,
+        "price": 3800,
+        "_id": "6a22ca5fb12c8944e9da5e49"
+      },
+      {
+        "kg": 2.5,
+        "price": 4750,
+        "_id": "6a22ca5fb12c8944e9da5e4a"
+      },
+      {
+        "kg": 3,
+        "price": 5700,
+        "_id": "6a22ca5fb12c8944e9da5e4b"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.091Z",
+    "updatedAt": "2026-06-05T13:08:47.091Z"
+  },
+  {
+    "_id": "6a22ca5fb12c8944e9da5e4c",
+    "name": "Red Velvet",
+    "category": "Red Velvet Cakes",
+    "weights": [
+      {
+        "kg": 1,
+        "price": 1740,
+        "_id": "6a22ca5fb12c8944e9da5e4d"
+      },
+      {
+        "kg": 1.5,
+        "price": 2610,
+        "_id": "6a22ca5fb12c8944e9da5e4e"
+      },
+      {
+        "kg": 2,
+        "price": 3480,
+        "_id": "6a22ca5fb12c8944e9da5e4f"
+      },
+      {
+        "kg": 2.5,
+        "price": 4350,
+        "_id": "6a22ca5fb12c8944e9da5e50"
+      },
+      {
+        "kg": 3,
+        "price": 5220,
+        "_id": "6a22ca5fb12c8944e9da5e51"
+      }
+    ],
+    "image": null,
+    "isActive": true,
+    "__v": 0,
+    "createdAt": "2026-06-05T13:08:47.091Z",
+    "updatedAt": "2026-06-05T13:08:47.091Z"
+  }
+]

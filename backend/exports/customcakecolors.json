@@ -1,0 +1,74 @@
+[
+  {
+    "_id": "6a5f71cabfb5eca67af0a62e",
+    "name": "Blue",
+    "hexCode": "",
+    "isActive": true,
+    "createdAt": "2026-07-21T13:19:06.517Z",
+    "updatedAt": "2026-07-21T13:19:06.517Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a5f71e0bfb5eca67af0a62f",
+    "name": "Pink",
+    "hexCode": "",
+    "isActive": true,
+    "createdAt": "2026-07-21T13:19:28.352Z",
+    "updatedAt": "2026-07-21T13:19:28.352Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a5f71f9bfb5eca67af0a631",
+    "name": "Lavender",
+    "hexCode": "",
+    "isActive": true,
+    "createdAt": "2026-07-21T13:19:53.589Z",
+    "updatedAt": "2026-07-21T13:19:53.589Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a5f7207bfb5eca67af0a632",
+    "name": "Yellow",
+    "hexCode": "",
+    "isActive": true,
+    "createdAt": "2026-07-21T13:20:07.470Z",
+    "updatedAt": "2026-07-21T13:20:07.470Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a5f834ca852e1a28948049f",
+    "name": "Green",
+    "hexCode": "",
+    "isActive": true,
+    "createdAt": "2026-07-21T14:33:48.138Z",
+    "updatedAt": "2026-07-21T14:33:48.138Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a5fa31f7ffebf50deab11fd",
+    "name": "Brown",
+    "hexCode": "",
+    "isActive": true,
+    "createdAt": "2026-07-21T16:49:35.554Z",
+    "updatedAt": "2026-07-21T16:49:35.554Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a5fbb0d7ffebf50deab23f6",
+    "name": "Red",
+    "hexCode": "",
+    "isActive": true,
+    "createdAt": "2026-07-21T18:31:41.689Z",
+    "updatedAt": "2026-07-21T18:31:41.689Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a5fbbad7ffebf50deab27eb",
+    "name": "White",
+    "hexCode": "",
+    "isActive": true,
+    "createdAt": "2026-07-21T18:34:21.514Z",
+    "updatedAt": "2026-07-21T18:34:21.514Z",
+    "__v": 0
+  }
+]

@@ -6,7 +6,7 @@ const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Addon = require('../models/Addon');
 const User = require('../models/User');
-const { resolveOrderItemSku } = require('./skuService');
+const { getHsnCode, resolveOrderItemSku } = require('./skuService');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -104,7 +104,9 @@ const buildBilldeskItems = async (order) => {
         name: formatItemDisplayName(item),
         quantity: qty,
         unitPrice,
+        taxRate: 5,
         taxInclusive: true,
+        hsnCode: getHsnCode(item.category),
       };
       if (itemNote) customLine.note = itemNote;
       lineItems.push(customLine);
@@ -122,7 +124,9 @@ const buildBilldeskItems = async (order) => {
         name: formatItemDisplayName(item),
         quantity: qty,
         unitPrice,
+        taxRate: 5,
         taxInclusive: true,
+        hsnCode: getHsnCode(item.category || product?.category),
       };
       if (sku) lineItem.sku = sku;
       if (itemNote) lineItem.note = itemNote;
@@ -137,7 +141,9 @@ const buildBilldeskItems = async (order) => {
         name: addon.name || addonDoc?.name || 'Add-on',
         quantity: addonQty,
         unitPrice: Math.round(Number(addon.price ?? addonDoc?.price ?? 0)),
+        taxRate: 5,
         taxInclusive: true,
+        hsnCode: '1905',
       };
       if (addonSku) addonLine.sku = addonSku;
       lineItems.push(addonLine);

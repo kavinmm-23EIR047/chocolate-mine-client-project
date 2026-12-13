@@ -150,12 +150,12 @@ export default function CustomCake() {
       try {
         setLoading(true);
         const searchQ = (themeSearchFilter || '').trim();
-        const themesUrl = searchQ.length >= 2 
-          ? `/customcakethemes/search?q=${encodeURIComponent(searchQ)}` 
-          : '/custom-cakes/themes';
+        const themesRequest = searchQ.length >= 2
+          ? api.get(`/customcakethemes/search?q=${encodeURIComponent(searchQ)}`)
+          : api.get('/custom-cakes/themes', { params: { summary: true } });
 
         const [themesRes, catsRes] = await Promise.all([
-          api.get(themesUrl),
+          themesRequest,
           api.get('/categories', { params: { activeOnly: true, type: 'custom' } })
         ]);
 

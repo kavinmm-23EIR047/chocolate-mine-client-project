@@ -52,7 +52,7 @@ const DeliveryHero = () => {
   useEffect(() => {
     const fetchThemes = async () => {
       try {
-        const response = await api.get('/custom-cakes/themes');
+        const response = await api.get('/custom-cakes/themes', { params: { summary: true } });
         const result = response.data;
         if (result.status === 'success') {
           setThemes(result.data);

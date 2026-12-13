@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import io from 'socket.io-client';
 
 import adminService from '../../services/adminService';
+import { getSocketUrl } from '../../utils/api';
 import { formatCurrency } from '../../utils/helpers';
 import { getOptimizedCloudinaryUrl } from '../../utils/cloudinary';
 import { OrderStatusBadge } from '../../components/ui/StatusBadge';
@@ -564,8 +565,7 @@ const AdminOrders = () => {
 
     joinAdminRoom();
 
-    const rawUrl = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || (import.meta.env.PROD ? window.location.origin : 'http://localhost:5000');
-    const socketUrl = rawUrl.replace(/\/api\/v\d+.*$/, '');
+    const socketUrl = getSocketUrl();
 
     socketRef.current = io(socketUrl, {
       transports: ['polling', 'websocket'],

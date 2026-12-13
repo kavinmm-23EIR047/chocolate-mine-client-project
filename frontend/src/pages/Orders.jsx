@@ -6,7 +6,7 @@ import {
   Clock, MapPin, Calendar, CreditCard, ChevronDown, Truck, CheckCircle, X
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../utils/api';
+import api, { getSocketUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
@@ -42,7 +42,7 @@ const Orders = () => {
   useEffect(() => {
     if (!user) return;
 
-    socketRef.current = io(import.meta.env.VITE_SOCKET_URL || (import.meta.env.PROD ? window.location.origin : 'http://localhost:5001'), {
+    socketRef.current = io(getSocketUrl(), {
       transports: ['websocket'],
       withCredentials: true
     });

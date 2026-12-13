@@ -1,4 +1,5 @@
 import io from 'socket.io-client';
+import { getSocketUrl } from '../utils/api';
 
 class SocketService {
   constructor() {
@@ -21,7 +22,7 @@ class SocketService {
       return;
     }
 
-    const baseUrl = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? window.location.origin + '/api/v1' : 'http://localhost:5001')).replace('/api/v1', '');
+    const baseUrl = getSocketUrl();
     
     this.socket = io(baseUrl, {
       auth: { token },

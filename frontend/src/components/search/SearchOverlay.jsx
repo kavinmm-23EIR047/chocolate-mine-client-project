@@ -91,7 +91,7 @@ const SearchOverlay = ({ isOpen, onClose }) => {
       // supplementary content and should not hold up the first paint.
       const productsPromise = api.get('/products', { params: { limit: 24 } }).catch(() => ({ data: [] }));
       const bestsellersPromise = api.get('/products', { params: { bestseller: 'true', limit: 20 } }).catch(() => ({ data: [] }));
-      const themesPromise = api.get('/custom-cakes/themes').catch(() => ({ data: [] }));
+      const themesPromise = api.get('/custom-cakes/themes', { params: { summary: true } }).catch(() => ({ data: [] }));
 
       const prodRes = await productsPromise;
       const rawProds = prodRes.data?.data || prodRes.data || [];

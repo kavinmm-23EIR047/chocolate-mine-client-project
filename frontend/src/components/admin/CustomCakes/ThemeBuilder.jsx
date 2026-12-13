@@ -38,6 +38,7 @@ const ThemeBuilder = ({ themeId, onBack }) => {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [createdThemeId, setCreatedThemeId] = useState(null);
   
 
 
@@ -73,6 +74,7 @@ const ThemeBuilder = ({ themeId, onBack }) => {
   };
 
   useEffect(() => {
+    setCreatedThemeId(null);
     loadData();
   }, [themeId]);
 
@@ -93,8 +95,8 @@ const ThemeBuilder = ({ themeId, onBack }) => {
       setGlobalFlavours(loadedFlavours);
 
       if (themeId) {
-        const themesRes = await adminService.getCustomCakeThemes();
-        const existingTheme = themesRes.data.data.find(t => t._id === themeId);
+        const themeRes = await adminService.getCustomCakeThemeById(themeId);
+        const existingTheme = themeRes.data?.data;
         if (existingTheme) {
           setTheme({
             ...existingTheme,
@@ -130,19 +132,34 @@ const ThemeBuilder = ({ themeId, onBack }) => {
     if (!theme.name.trim()) return toast.error('Theme name is required');
     try {
       setSaving(true);
-      let savedThemeId = themeId;
-      
+      const activeThemeId = themeId || createdThemeId;
+      let savedThemeId = activeThemeId;
+
+      const sanitizeThemePayload = (data) => ({
+        ...data,
+        colors: (data.colors || []).map(c => ({
+          ...c,
+          images: {
+            tier1: typeof c.images?.tier1 === 'string' && c.images.tier1.startsWith('blob:') ? null : (c.images?.tier1 || null),
+            tier2: typeof c.images?.tier2 === 'string' && c.images.tier2.startsWith('blob:') ? null : (c.images?.tier2 || null),
+            tier3: typeof c.images?.tier3 === 'string' && c.images.tier3.startsWith('blob:') ? null : (c.images?.tier3 || null),
+          }
+        }))
+      });
+
+      const payload = sanitizeThemePayload(theme);
+
       // Save or Create Theme
-      if (themeId) {
-        await adminService.updateCustomCakeTheme(themeId, theme);
+      let savedRes;
+      if (activeThemeId) {
+        savedRes = await adminService.updateCustomCakeTheme(activeThemeId, payload);
       } else {
-        const res = await adminService.createCustomCakeTheme(theme);
-        savedThemeId = res.data.data._id;
+        savedRes = await adminService.createCustomCakeTheme(payload);
+        savedThemeId = savedRes.data.data._id;
+        setCreatedThemeId(savedThemeId);
       }
 
-      // Fetch the fresh theme to get the newly generated color IDs
-      const freshThemesRes = await adminService.getCustomCakeThemes();
-      const freshTheme = freshThemesRes.data?.data?.find(t => t._id === savedThemeId);
+      const freshTheme = savedRes.data?.data;
       if (freshTheme) {
         setTheme(freshTheme);
       }
@@ -182,7 +199,7 @@ const ThemeBuilder = ({ themeId, onBack }) => {
       toast.success(themeId ? 'Theme updated successfully' : 'Theme created successfully');
       onBack();
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to save theme');
+      toast.error(error.response?.data?.message || error.message || 'Failed to save theme');
     } finally {
       setSaving(false);
     }

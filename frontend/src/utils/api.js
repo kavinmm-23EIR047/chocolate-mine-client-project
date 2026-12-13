@@ -1,8 +1,13 @@
 import axios from 'axios';
 
+const DEFAULT_LOCAL_ORIGIN = 'http://localhost:5000';
+
+const isLocalhostUrl = (url) =>
+  typeof url === 'string' && /(^|\/\/)(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url);
+
 export const getApiBaseUrl = () => {
   const envUrl = import.meta.env.VITE_API_URL;
-  const isLocalUrl = typeof envUrl === 'string' && /(^|\/\/)(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(envUrl);
+  const isLocalUrl = isLocalhostUrl(envUrl);
 
   if (import.meta.env.PROD && isLocalUrl) {
     console.error('Production VITE_API_URL points to a local address; using the same-origin API fallback.');
@@ -14,7 +19,28 @@ export const getApiBaseUrl = () => {
       return window.location.origin + '/api/v1';
     }
   }
-  return envUrl || (import.meta.env.PROD ? window.location.origin + '/api/v1' : 'http://localhost:5001/api/v1');
+  return envUrl || (import.meta.env.PROD ? window.location.origin + '/api/v1' : `${DEFAULT_LOCAL_ORIGIN}/api/v1`);
+};
+
+export const getSocketUrl = () => {
+  const envSocketUrl = import.meta.env.VITE_SOCKET_URL;
+
+  if (envSocketUrl) {
+    if (import.meta.env.PROD && isLocalhostUrl(envSocketUrl)) {
+      console.error('Production VITE_SOCKET_URL points to a local address; using the same-origin socket fallback.');
+      return window.location.origin;
+    }
+
+    if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
+      if (envSocketUrl.includes('localhost') || envSocketUrl.startsWith('http://')) {
+        return window.location.origin;
+      }
+    }
+
+    return envSocketUrl.replace(/\/api\/v\d+.*$/, '').replace(/\/$/, '');
+  }
+
+  return getApiBaseUrl().replace(/\/api\/v\d+.*$/, '').replace(/\/$/, '');
 };
 
 const api = axios.create({

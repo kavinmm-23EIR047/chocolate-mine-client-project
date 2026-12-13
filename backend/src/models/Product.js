@@ -17,6 +17,13 @@ const variantSchema = new mongoose.Schema({
 const productSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   slug: { type: String, unique: true, required: true, lowercase: true },
+  sku: { type: String, unique: true, sparse: true, trim: true, uppercase: true },
+  skuVariants: [{
+    weight: { type: String, trim: true },
+    flavor: { type: String, trim: true },
+    sku: { type: String, required: true, trim: true, uppercase: true },
+    unitPrice: { type: Number, min: 0 }
+  }],
 
   // Accepts multiple categories
   category: {

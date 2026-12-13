@@ -5,6 +5,8 @@ const asyncHandler = require('../utils/asyncHandler');
 const slugify = require('slugify');
 const cloudinaryService = require('../services/cloudinaryService');
 const notificationManager = require('../services/notificationManager');
+const Addon = require('../models/Addon');
+const { computeProductSkuEntries, loadUsedSkus } = require('../services/skuService');
 
 const DEFAULT_CAKE_IMAGE_URL = 'https://via.placeholder.com/800x600.png?text=Chocolate+Mine+Cake+Background';
 
@@ -618,6 +620,13 @@ exports.createProduct = asyncHandler(async (req, res, next) => {
   }
   body.slug = slugStr;
   body.createdBy = req.user._id;
+
+  if (!body.sku) {
+    const usedSkus = await loadUsedSkus(Product, Addon);
+    const { baseSku, skuVariants } = computeProductSkuEntries(body, usedSkus);
+    body.sku = baseSku;
+    body.skuVariants = skuVariants;
+  }
 
   let product;
   try {

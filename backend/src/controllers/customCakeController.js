@@ -36,7 +36,9 @@ exports.deleteFlavour = asyncHandler(async (req, res, next) => {
 });
 
 exports.getThemes = asyncHandler(async (req, res) => {
-  const themes = await CustomCakeTheme.find().sort('displayOrder name').lean();
+  const isSummary = req.query.summary === 'true' || req.query.fields === 'summary';
+  const projection = isSummary ? { flavors: 0 } : {};
+  const themes = await CustomCakeTheme.find({}, projection).sort('displayOrder name').lean();
   res.status(200).json({ status: 'success', data: themes });
 });
 
@@ -53,9 +55,16 @@ const toSentenceCase = (str) => {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
 };
 
+const sanitizeImageUrl = (url) => {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith('blob:')) return null;
+  return trimmed;
+};
+
 const sanitizeThemeData = (data) => {
-  const themeData = { ...data };
-  if (themeData.name) {
+  const { _id, __v, createdAt, updatedAt, ...themeData } = data || {};
+  if (typeof themeData.name === 'string') {
     themeData.name = toSentenceCase(themeData.name);
   }
 
@@ -100,36 +109,40 @@ const sanitizeThemeData = (data) => {
   }
 
   if (Array.isArray(themeData.flavors)) {
-    themeData.flavors = themeData.flavors.map(f => ({
-      name: f.name || 'Default Flavor',
-      category: f.category || 'General',
-      isActive: f.isActive !== false,
-      weights: Array.isArray(f.weights) && f.weights.length > 0 
-        ? f.weights.map(w => ({ kg: parseFloat(w.kg) || 1, price: Math.max(0, parseFloat(w.price) || 0) }))
-        : [{ kg: 1, price: 0 }]
-    }));
+    themeData.flavors = themeData.flavors
+      .filter(f => f && typeof f === 'object')
+      .map(f => ({
+        name: f.name || 'Default Flavor',
+        category: f.category || 'General',
+        isActive: f.isActive !== false,
+        weights: Array.isArray(f.weights) && f.weights.length > 0 
+          ? f.weights.map(w => ({ kg: parseFloat(w.kg) || 1, price: Math.max(0, parseFloat(w.price) || 0) }))
+          : [{ kg: 1, price: 0 }]
+      }));
   }
 
   if (Array.isArray(themeData.colors)) {
-    themeData.colors = themeData.colors.map(c => {
-      const { _id, ...rest } = c;
-      const cleanColor = {
-        ...rest,
-        name: c.name || 'Custom Color',
-        hexCode: c.hexCode || '',
-        price: Math.max(0, parseFloat(c.price) || 0),
-        isActive: c.isActive !== false,
-        images: {
-          tier1: c.images?.tier1 || null,
-          tier2: c.images?.tier2 || null,
-          tier3: c.images?.tier3 || null
+    themeData.colors = themeData.colors
+      .filter(c => c && typeof c === 'object')
+      .map(c => {
+        const { _id: colorId, ...rest } = c;
+        const cleanColor = {
+          ...rest,
+          name: c.name || 'Custom Color',
+          hexCode: c.hexCode || '',
+          price: Math.max(0, parseFloat(c.price) || 0),
+          isActive: c.isActive !== false,
+          images: {
+            tier1: sanitizeImageUrl(c.images?.tier1),
+            tier2: sanitizeImageUrl(c.images?.tier2),
+            tier3: sanitizeImageUrl(c.images?.tier3)
+          }
+        };
+        if (colorId && mongoose.Types.ObjectId.isValid(colorId)) {
+          cleanColor._id = colorId;
         }
-      };
-      if (_id && mongoose.Types.ObjectId.isValid(_id)) {
-        cleanColor._id = _id;
-      }
-      return cleanColor;
-    });
+        return cleanColor;
+      });
   }
 
   return themeData;
@@ -137,6 +150,14 @@ const sanitizeThemeData = (data) => {
 
 exports.createTheme = asyncHandler(async (req, res, next) => {
   const themeData = sanitizeThemeData(req.body);
+  if (!themeData.name) {
+    return next(new AppError('Theme name is required', 400));
+  }
+
+  const existing = await CustomCakeTheme.findOne({ name: themeData.name }).select('_id name').lean();
+  if (existing) {
+    return next(new AppError(`A theme named "${themeData.name}" already exists. Please choose a different name or edit the existing theme.`, 400, 'DUPLICATE_KEY'));
+  }
   
   if (themeData.flavors === undefined) {
     const activeFlavors = await CustomCakeFlavor.find({ isActive: true });
@@ -165,6 +186,18 @@ exports.createTheme = asyncHandler(async (req, res, next) => {
 
 exports.updateTheme = asyncHandler(async (req, res, next) => {
   const sanitized = sanitizeThemeData(req.body);
+  if (sanitized.name !== undefined) {
+    if (!sanitized.name) {
+      return next(new AppError('Theme name is required', 400));
+    }
+    const existing = await CustomCakeTheme.findOne({
+      name: sanitized.name,
+      _id: { $ne: req.params.id }
+    }).select('_id').lean();
+    if (existing) {
+      return next(new AppError(`A theme named "${sanitized.name}" already exists. Please choose a different name.`, 400, 'DUPLICATE_KEY'));
+    }
+  }
   const theme = await CustomCakeTheme.findByIdAndUpdate(req.params.id, sanitized, { returnDocument: 'after', runValidators: true });
   if (!theme) return next(new AppError('Theme not found', 404));
   res.status(200).json({ status: 'success', data: theme });

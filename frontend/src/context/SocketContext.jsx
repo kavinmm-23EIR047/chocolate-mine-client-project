@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useRef } from 'r
 import io from 'socket.io-client';
 import { useAuth } from './AuthContext';
 import toast from 'react-hot-toast';
+import { getSocketUrl } from '../utils/api';
 
 const SocketContext = createContext();
 
@@ -30,7 +31,7 @@ export const SocketProvider = ({ children }) => {
       return;
     }
 
-    const baseUrl = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? window.location.origin + '/api/v1' : 'http://localhost:5000')).replace('/api/v1', '');
+    const baseUrl = getSocketUrl();
     
     // Initialize socket connection
     const socket = io(baseUrl, {

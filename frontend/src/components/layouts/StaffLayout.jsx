@@ -26,6 +26,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { getInitials } from '../../utils/helpers';
 import staffService from '../../services/staffService';
+import { getSocketUrl } from '../../utils/api';
 import Logo from '../Logo';
 import NotificationDropdown from '../ui/NotificationDropdown';
 import NotificationBanner from '../ui/NotificationBanner';
@@ -83,8 +84,7 @@ const StaffLayout = () => {
     const userId = user?.id || user?._id || '';
     joinStaffRoom(userId);
 
-    const rawUrl = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || (import.meta.env.PROD ? window.location.origin : 'http://localhost:5000');
-    const socketUrl = rawUrl.replace(/\/api\/v\d+.*$/, '');
+    const socketUrl = getSocketUrl();
 
     socketRef.current = io(socketUrl, {
       transports: ['polling', 'websocket'],

@@ -158,6 +158,7 @@ const orderSchema = new mongoose.Schema(
         addons: [{
           addonId: { type: mongoose.Schema.Types.ObjectId, ref: 'Addon' },
           name: { type: String },
+          sku: { type: String },
           price: { type: Number },
           qty: { type: Number, default: 1 },
           image: { type: String }
@@ -211,6 +212,14 @@ const orderSchema = new mongoose.Schema(
     razorpaySignature: { type: String },
     paymentAttemptAt: { type: Date },
     paymentFailureReason: { type: String },
+
+    billdeskSync: {
+      synced: { type: Boolean, default: false },
+      syncedAt: { type: Date },
+      lastAttemptAt: { type: Date },
+      lastError: { type: String },
+      statusCode: { type: Number }
+    },
 
     // Delivery OTP Verification
     deliveryOtp: { type: String, select: false },         // bcrypt hashed OTP

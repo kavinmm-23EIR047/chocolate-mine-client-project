@@ -7,6 +7,8 @@ const Payment = require('../models/Payment');
 const Addon = require('../models/Addon');
 const cacheService = require('../services/cacheService');
 const telegramService = require('../services/telegramService');
+const billdeskService = require('../services/billdeskService');
+const { CUSTOM_CAKE_SKU, resolveOrderItemSku } = require('../services/skuService');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 const { resolveProductWeight } = require('../utils/productUtils');
@@ -649,29 +651,70 @@ exports.createRazorpayOrder = asyncHandler(async (req, res) => {
     paymentMethod,
   });
 
-  const mappedOrderItems = cart.items.map(item => ({
-    productId: item.productId,
-    name: item.name,
-    qty: item.qty,
-    price: item.finalPrice ?? item.price ?? 0,
-    originalPrice: item.price ?? 0,
-    image: item.image,
-    couponCode: item.activeCouponCode,
-    selectedFlavor: item.selectedFlavor,
-    selectedWeight: item.selectedWeight,
-    category: Array.isArray(item.category) ? item.category.join(', ') : String(item.category || ''),
-    discountAmount: ((item.price ?? 0) - (item.finalPrice ?? item.price ?? 0)) * item.qty,
-    cakeMessage: item.cakeMessage || undefined,
-    isCustomCake: item.isCustomCake || false,
-    customDetails: item.customDetails || null,
-    addons: item.addons ? item.addons.map(a => ({
-      addonId: a._id || a.addonId,
-      name: a.name,
-      price: a.price,
-      qty: a.qty || 1,
-      image: a.image
-    })) : []
-  }));
+  const orderItemProductIds = new Set();
+  const orderItemAddonIds = new Set();
+  for (const item of cart.items) {
+    if (!item.isCustomCake && item.productId) {
+      let dbId = String(item.productId);
+      if (dbId.startsWith('custom-')) dbId = dbId.split('-').pop();
+      if (isValidObjectIdString(dbId)) orderItemProductIds.add(dbId);
+    }
+    for (const a of item.addons || []) {
+      const aId = String(a._id || a.addonId || '');
+      if (isValidObjectIdString(aId) && !addonMap[aId]) orderItemAddonIds.add(aId);
+    }
+  }
+
+  const [skuProductsList, extraAddonsList] = await Promise.all([
+    orderItemProductIds.size > 0 ? Product.find({ _id: { $in: Array.from(orderItemProductIds) } }).lean() : [],
+    orderItemAddonIds.size > 0 ? Addon.find({ _id: { $in: Array.from(orderItemAddonIds) } }).lean() : []
+  ]);
+  const skuProductMap = {};
+  skuProductsList.forEach(p => { skuProductMap[String(p._id)] = p; });
+  extraAddonsList.forEach(a => { addonMap[String(a._id)] = a; });
+
+  const mappedOrderItems = cart.items.map(item => {
+    let dbProductId = String(item.productId || '');
+    if (dbProductId.startsWith('custom-')) dbProductId = dbProductId.split('-').pop();
+    const productDoc = skuProductMap[dbProductId] || null;
+    const itemSku = item.isCustomCake
+      ? CUSTOM_CAKE_SKU
+      : resolveOrderItemSku(productDoc, {
+          selectedWeight: item.selectedWeight,
+          selectedFlavor: item.selectedFlavor,
+          isCustomCake: item.isCustomCake
+        });
+
+    return {
+      productId: item.productId,
+      name: item.name,
+      sku: itemSku,
+      qty: item.qty,
+      price: item.finalPrice ?? item.price ?? 0,
+      originalPrice: item.price ?? 0,
+      image: item.image,
+      couponCode: item.activeCouponCode,
+      selectedFlavor: item.selectedFlavor,
+      selectedWeight: item.selectedWeight,
+      category: Array.isArray(item.category) ? item.category.join(', ') : String(item.category || ''),
+      discountAmount: ((item.price ?? 0) - (item.finalPrice ?? item.price ?? 0)) * item.qty,
+      cakeMessage: item.cakeMessage || undefined,
+      isCustomCake: item.isCustomCake || false,
+      customDetails: item.customDetails || null,
+      addons: item.addons ? item.addons.map(a => {
+        const addonIdStr = String(a._id || a.addonId || '');
+        const addonDoc = addonMap[addonIdStr];
+        return {
+          addonId: a._id || a.addonId,
+          name: a.name,
+          sku: a.sku || addonDoc?.sku || undefined,
+          price: a.price,
+          qty: a.qty || 1,
+          image: a.image
+        };
+      }) : []
+    };
+  });
 
   const normalizedAddress = {
     fullName: address.fullName?.trim(),
@@ -830,6 +873,7 @@ const reconcilePaidOrder = async ({ order, razorpayPaymentId, razorpaySignature 
         }
       }
       notificationManager.notifyOrderSuccess(await finalOrder.populate('userId')).catch(err => console.error(err));
+      billdeskService.sendOrderToBillDesk(finalOrder).catch(err => console.error('BillDesk sync error:', err.message));
     } catch (err) {
       console.error('Failed to load notification manager:', err);
     }

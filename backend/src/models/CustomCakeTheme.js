@@ -105,6 +105,8 @@ customCakeThemeSchema.pre('save', function(next) {
 
 
 
+customCakeThemeSchema.index({ displayOrder: 1, name: 1 });
+
 // Removed Excel Synchronization Hooks for performance reasons.
 
 module.exports = mongoose.model('CustomCakeTheme', customCakeThemeSchema);

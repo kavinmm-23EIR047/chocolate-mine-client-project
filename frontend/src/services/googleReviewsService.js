@@ -1,4 +1,4 @@
-import api from '../utils/api';
+import api, { getApiBaseUrl } from '../utils/api';
 
 const GOOGLE_REVIEWS_URL = '/google-reviews';
 
@@ -42,7 +42,7 @@ const googleReviewsService = {
   // Get export URL
   getExportUrl: () => {
     // using api.defaults.baseURL to get backend URL
-    const baseUrl = api.defaults.baseURL || (import.meta.env.PROD ? window.location.origin + '/api/v1' : 'http://localhost:5001/api/v1');
+    const baseUrl = api.defaults.baseURL || getApiBaseUrl();
     return `${baseUrl}${GOOGLE_REVIEWS_URL}/export/excel`;
   }
 };

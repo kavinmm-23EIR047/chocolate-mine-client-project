@@ -14,7 +14,7 @@ import { formatCurrency } from '../../utils/helpers';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import io from 'socket.io-client';
 import orderService from '../../services/orderService';
-import api from '../../utils/api';
+import api, { getSocketUrl } from '../../utils/api';
 import useNotificationSound from '../../hooks/useNotificationSound';
 import { isWithinServiceHours, getServiceHoursMessage } from '../../utils/serviceHours';
 import { getSocket, joinStaffRoom } from '../../sockets/socketManager';
@@ -1634,8 +1634,7 @@ const StaffDashboard = () => {
     const hoursInfo = isWithinServiceHours();
     setServiceHoursInfo(hoursInfo);
 
-    const rawUrl = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || (import.meta.env.PROD ? window.location.origin : 'http://localhost:5000');
-    const socketUrl = rawUrl.replace(/\/api\/v\d+.*$/, '');
+    const socketUrl = getSocketUrl();
 
     socketRef.current = io(socketUrl, {
       transports: ['polling', 'websocket'],

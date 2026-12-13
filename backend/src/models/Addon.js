@@ -6,6 +6,13 @@ const addonSchema = new mongoose.Schema({
     required: true, 
     trim: true 
   },
+  sku: {
+    type: String,
+    unique: true,
+    sparse: true,
+    trim: true,
+    uppercase: true
+  },
   description: { 
     type: String, 
     trim: true 

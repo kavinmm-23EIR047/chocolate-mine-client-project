@@ -16,7 +16,7 @@ import {
   Star
 } from "lucide-react";
 
-import api from "../../utils/api";
+import api, { getSocketUrl } from "../../utils/api";
 import orderService from "../../services/orderService";
 import reviewService from "../../services/reviewService";
 import { formatCurrency } from "../../utils/helpers";
@@ -67,7 +67,7 @@ const OrderDetails = () => {
   useEffect(() => {
     if (!user || !id) return;
 
-    socketRef.current = io(import.meta.env.VITE_API_URL || (import.meta.env.PROD ? window.location.origin : 'http://localhost:5000'), {
+    socketRef.current = io(getSocketUrl(), {
       transports: ['websocket'],
       withCredentials: true
     });

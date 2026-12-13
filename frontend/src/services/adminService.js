@@ -1,4 +1,4 @@
-import api from '../utils/api';
+import api, { getApiBaseUrl } from '../utils/api';
 
 const adminService = {
   /* ----------------------------------------
@@ -60,8 +60,7 @@ const adminService = {
   ---------------------------------------- */
   getKOTData: (id) => api.get(`/admin/orders/${id}/kot`),
   printKOT: (id) => {
-    const rawUrl = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? window.location.origin : 'http://localhost:5001');
-    const baseUrl = rawUrl.replace(/\/api\/v\d+.*$/, '');
+    const baseUrl = getApiBaseUrl().replace(/\/api\/v\d+.*$/, '');
     const token = localStorage.getItem('token') || '';
     const url = `${baseUrl}/api/v1/admin/orders/${id}/kot/print${token ? `?token=${encodeURIComponent(token)}` : ''}`;
     window.open(url, '_blank');
@@ -123,7 +122,8 @@ const adminService = {
   /* ----------------------------------------
      Custom Cake Themes
   ---------------------------------------- */
-  getCustomCakeThemes: () => api.get(`/custom-cakes/themes?t=${Date.now()}`),
+  getCustomCakeThemes: () => api.get(`/custom-cakes/themes?summary=true&t=${Date.now()}`),
+  getCustomCakeThemeById: (id) => api.get(`/custom-cakes/themes/${id}?t=${Date.now()}`),
   searchCustomCakeThemes: (q) => api.get('/customcakethemes/search', { params: { q } }),
   createCustomCakeTheme: (data) => api.post('/custom-cakes/themes', data),
   updateCustomCakeTheme: (id, data) => api.put(`/custom-cakes/themes/${id}`, data),

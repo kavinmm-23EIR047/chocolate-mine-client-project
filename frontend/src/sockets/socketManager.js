@@ -1,11 +1,12 @@
 import { io } from 'socket.io-client';
 import { syncCartStock } from '../redux/slices/cartSlice';
 import { apiSlice } from '../services/api/apiSlice';
+import { getSocketUrl } from '../utils/api';
 
 let socket;
 
 export const initSocket = (dispatch) => {
-  const socketUrl = import.meta.env.VITE_SOCKET_URL || (import.meta.env.PROD ? window.location.origin : 'http://localhost:5001');
+  const socketUrl = getSocketUrl();
   socket = io(socketUrl, {
     transports: ['polling', 'websocket'],
     reconnection: true,

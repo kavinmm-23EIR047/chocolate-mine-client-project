@@ -848,6 +848,7 @@ const reconcilePaidOrder = async ({ order, razorpayPaymentId, razorpaySignature 
 
   if (updatedOrder) {
     await cacheService.del(`cart:${order.userId?._id || order.userId}`);
+    billdeskService.sendOrderToBillDesk(finalOrder).catch(err => console.error('BillDesk sync error:', err.message));
     try {
       const notificationManager = require('../services/notificationManager');
       for (const item of order.items || []) {
@@ -874,7 +875,6 @@ const reconcilePaidOrder = async ({ order, razorpayPaymentId, razorpaySignature 
         }
       }
       notificationManager.notifyOrderSuccess(await finalOrder.populate('userId')).catch(err => console.error(err));
-      billdeskService.sendOrderToBillDesk(finalOrder).catch(err => console.error('BillDesk sync error:', err.message));
     } catch (err) {
       console.error('Failed to load notification manager:', err);
     }

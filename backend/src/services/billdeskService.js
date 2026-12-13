@@ -5,15 +5,61 @@ const axios = require('axios');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Addon = require('../models/Addon');
-const { CUSTOM_CAKE_SKU, resolveOrderItemSku } = require('./skuService');
+const User = require('../models/User');
+const { resolveOrderItemSku } = require('./skuService');
 
-const aggregateBySku = (rawItems) => {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const formatIstDate = (dateVal) => {
+  if (!dateVal) return undefined;
+  const dt = new Date(dateVal);
+  if (Number.isNaN(dt.getTime())) return undefined;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(dt);
+};
+
+const formatItemDisplayName = (item) => {
+  const baseName = item.name || 'Item';
+  const details = [];
+  if (item.selectedFlavor || item.customFlavor) {
+    details.push(item.selectedFlavor || item.customFlavor);
+  }
+  if (item.selectedWeight || item.customWeight) {
+    details.push(item.selectedWeight || item.customWeight);
+  }
+  return details.length > 0 ? `${baseName} (${details.join(', ')})` : baseName;
+};
+
+const buildItemNote = (item) => {
+  const parts = [];
+  if (item.cakeMessage) parts.push(`Cake Message: ${item.cakeMessage}`);
+  if (item.isCustomCake && item.customDetails) {
+    const d = item.customDetails;
+    if (d.designTheme) parts.push(`Theme: ${d.designTheme}`);
+    if (d.tiers) parts.push(`Tiers: ${d.tiers}`);
+    if (d.weight) parts.push(`Weight: ${d.weight}`);
+    if (d.flavour) parts.push(`Flavour: ${d.flavour}`);
+    if (d.messageOnCake) parts.push(d.messageOnCake);
+    if (d.eggless) parts.push('Eggless');
+    if (d.lessSugar) parts.push('Less Sugar');
+    if (d.notes) parts.push(`Notes: ${d.notes}`);
+  }
+  if (item.couponCode) parts.push(`Coupon: ${item.couponCode}`);
+  return parts.length > 0 ? parts.join(' | ').slice(0, 500) : undefined;
+};
+
+const aggregateLineItems = (rawItems) => {
   const map = new Map();
   for (const entry of rawItems) {
-    if (!entry?.sku || !entry.quantity || entry.quantity <= 0) continue;
-    map.set(entry.sku, (map.get(entry.sku) || 0) + entry.quantity);
+    if (!entry || !entry.quantity || entry.quantity <= 0) continue;
+    const key = `${entry.sku || ''}::${entry.name || ''}::${entry.unitPrice ?? ''}::${entry.note || ''}`;
+    const existing = map.get(key);
+    if (existing) {
+      existing.quantity += entry.quantity;
+    } else {
+      map.set(key, { ...entry });
+    }
   }
-  return Array.from(map.entries()).map(([sku, quantity]) => ({ sku, quantity }));
+  return Array.from(map.values());
 };
 
 const buildBilldeskItems = async (order) => {
@@ -50,35 +96,66 @@ const buildBilldeskItems = async (order) => {
 
   for (const item of items) {
     const qty = Math.max(1, Math.round(Number(item.qty || 1)));
+    const unitPrice = Math.round(Number(item.finalPrice ?? item.price ?? 0));
+    const itemNote = buildItemNote(item);
 
     if (item.isCustomCake) {
-      const rupeeUnits = Math.max(1, Math.round(Number(item.price || 0)) * qty);
-      lineItems.push({ sku: CUSTOM_CAKE_SKU, quantity: rupeeUnits });
+      const customLine = {
+        name: formatItemDisplayName(item),
+        quantity: qty,
+        unitPrice,
+        taxInclusive: true,
+      };
+      if (itemNote) customLine.note = itemNote;
+      lineItems.push(customLine);
     } else {
       const product = item.productId ? productMap.get(String(item.productId)) : null;
-      const sku = item.sku || resolveOrderItemSku(product, {
-        selectedWeight: item.selectedWeight || item.customWeight,
-        selectedFlavor: item.selectedFlavor || item.customFlavor,
-        isCustomCake: false,
-      });
-      lineItems.push({ sku, quantity: qty });
+      const sku = item.sku || (product
+        ? resolveOrderItemSku(product, {
+            selectedWeight: item.selectedWeight || item.customWeight,
+            selectedFlavor: item.selectedFlavor || item.customFlavor,
+            isCustomCake: false,
+          })
+        : undefined);
+
+      const lineItem = {
+        name: formatItemDisplayName(item),
+        quantity: qty,
+        unitPrice,
+        taxInclusive: true,
+      };
+      if (sku) lineItem.sku = sku;
+      if (itemNote) lineItem.note = itemNote;
+      lineItems.push(lineItem);
     }
 
     for (const addon of item.addons || []) {
       const addonDoc = addon.addonId ? addonMap.get(String(addon.addonId)) : null;
       const addonSku = addon.sku || addonDoc?.sku;
-      if (addonSku) {
-        const addonQty = Math.max(1, Math.round(Number(addon.qty || 1))) * qty;
-        lineItems.push({ sku: addonSku, quantity: addonQty });
-      }
+      const addonQty = Math.max(1, Math.round(Number(addon.qty || 1))) * qty;
+      const addonLine = {
+        name: addon.name || addonDoc?.name || 'Add-on',
+        quantity: addonQty,
+        unitPrice: Math.round(Number(addon.price ?? addonDoc?.price ?? 0)),
+        taxInclusive: true,
+      };
+      if (addonSku) addonLine.sku = addonSku;
+      lineItems.push(addonLine);
     }
   }
 
-  return aggregateBySku(lineItems);
+  return aggregateLineItems(lineItems);
 };
 
 const buildBilldeskPayload = async (order) => {
   const items = await buildBilldeskItems(order);
+
+  let customerEmail = order.userId?.email || undefined;
+  if (!customerEmail && order.userId && /^[0-9a-fA-F]{24}$/.test(String(order.userId))) {
+    const userDoc = await User.findById(order.userId).select('email').lean().catch(() => null);
+    customerEmail = userDoc?.email || undefined;
+  }
+
   const addressParts = [
     order.address?.houseNo,
     order.address?.street,
@@ -87,20 +164,96 @@ const buildBilldeskPayload = async (order) => {
     .map((part) => (typeof part === 'string' ? part.trim() : ''))
     .filter(Boolean);
 
-  return {
+  const streetAddress = addressParts.join(', ') || 'Coimbatore';
+  const city = order.address?.city || 'Coimbatore';
+  const state = 'Tamil Nadu';
+  const pincode = order.address?.pincode ? String(order.address.pincode).trim() : undefined;
+
+  const fullShippingAddress = [
+    streetAddress,
+    `${city}, ${state}${pincode ? ` - ${pincode}` : ''}`,
+  ].filter(Boolean).join(', ');
+
+  const couponCodes = Array.from(new Set(
+    (order.items || []).map((i) => i.couponCode).filter(Boolean)
+  ));
+
+  const combinedNotes = [
+    order.cakeMessage ? `Cake Message: ${order.cakeMessage}` : '',
+    order.deliverySlot ? `Slot: ${order.deliverySlot}` : '',
+    order.notes || '',
+    'GST (5%): Inclusive on product price',
+  ]
+    .filter(Boolean)
+    .join(' | ');
+
+  const customer = {
+    name: order.address?.fullName || 'Customer',
+    phone: order.address?.phone || '',
+    address: streetAddress,
+    city,
+    state,
+  };
+  if (customerEmail) customer.email = customerEmail;
+  if (pincode) customer.pincode = pincode;
+
+  const payload = {
     eventId: `order-${order.orderNumber || order._id}-paid`,
     externalOrderId: String(order.orderNumber || order._id),
+    orderNumber: order.orderNumber || undefined,
+    orderDate: order.createdAt ? new Date(order.createdAt).toISOString() : undefined,
     currency: 'INR',
-    customer: {
-      name: order.address?.fullName || 'Customer',
-      phone: order.address?.phone || '',
-      address: addressParts.join(', ') || 'Coimbatore',
-      city: order.address?.city || 'Coimbatore',
-      state: 'Tamil Nadu',
-    },
+    customer,
+    shippingAddress: fullShippingAddress,
     items,
     shipping: Number(order.deliveryCharge || 0),
+    convenienceFee: Number(order.convenienceFee || 0),
+    discount: Number(order.discount || 0),
+    taxInclusive: true,
+    paymentMethod: order.paymentMethod === 'ONLINE' ? 'Razorpay' : (order.paymentMethod || 'Razorpay'),
+    paymentStatus: order.paymentStatus === 'paid' ? 'PAID' : 'PENDING',
   };
+
+  if (couponCodes.length > 0) {
+    payload.couponCode = couponCodes.join(', ');
+  }
+
+  const deliveryDateStr = formatIstDate(order.deliveryDate);
+  if (deliveryDateStr) {
+    payload.deliveryDate = deliveryDateStr;
+  }
+
+  if (order.deliverySlot) {
+    payload.deliverySlot = order.deliverySlot;
+  }
+
+  if (combinedNotes) {
+    payload.notes = combinedNotes;
+  }
+
+  return payload;
+};
+
+const postWithRetry = async (url, body, headers, maxAttempts = 3) => {
+  let lastErr;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await axios.post(url, body, {
+        headers,
+        timeout: 60000,
+      });
+    } catch (err) {
+      lastErr = err;
+      const status = err.response?.status;
+      const retryable = !status || status >= 500 || status === 429;
+      if (!retryable || attempt === maxAttempts) {
+        throw err;
+      }
+      console.warn(`⚠️ OllaiBooks webhook attempt ${attempt} failed (${status || err.message}), retrying...`);
+      await sleep(attempt * 2000);
+    }
+  }
+  throw lastErr;
 };
 
 const sendOrderToBillDesk = async (order) => {
@@ -108,7 +261,7 @@ const sendOrderToBillDesk = async (order) => {
   const webhookSecret = process.env.BILLDESK_WEBHOOK_SECRET;
 
   if (!webhookUrl || !webhookSecret) {
-    console.warn('⚠️ BillDesk webhook env missing (BILLDESK_WEBHOOK_URL / BILLDESK_WEBHOOK_SECRET); skipping sync');
+    console.warn('⚠️ OllaiBooks webhook env missing (BILLDESK_WEBHOOK_URL / BILLDESK_WEBHOOK_SECRET); skipping sync');
     return { skipped: true, reason: 'missing_env' };
   }
 
@@ -125,7 +278,7 @@ const sendOrderToBillDesk = async (order) => {
   try {
     const payload = await buildBilldeskPayload(order);
     if (!payload.items.length) {
-      throw new Error('No billable SKU items found for order');
+      throw new Error('No billable items found for order');
     }
 
     const body = JSON.stringify(payload);
@@ -134,12 +287,11 @@ const sendOrderToBillDesk = async (order) => {
       .update(body)
       .digest('hex');
 
-    const response = await axios.post(webhookUrl, body, {
-      headers: {
-        'Content-Type': 'application/json',
-        'x-billpilot-signature': `sha256=${signature}`,
-      },
-      timeout: 15000,
+    console.log(`📤 Sending order ${payload.externalOrderId} to OllaiBooks webhook...`);
+
+    const response = await postWithRetry(webhookUrl, body, {
+      'Content-Type': 'application/json',
+      'x-billpilot-signature': `sha256=${signature}`,
     });
 
     await Order.findByIdAndUpdate(order._id, {
@@ -154,12 +306,12 @@ const sendOrderToBillDesk = async (order) => {
       },
     });
 
-    console.log(`✅ Order ${payload.externalOrderId} synced to BillDesk (${response.status})`);
+    console.log(`✅ Order ${payload.externalOrderId} synced to OllaiBooks (${response.status})`);
     return { synced: true, statusCode: response.status, payload };
   } catch (err) {
     const statusCode = err.response?.status || null;
     const responseMsg = err.response?.data ? JSON.stringify(err.response.data) : err.message;
-    console.error(`❌ BillDesk webhook failed for order ${order.orderNumber || order._id}:`, responseMsg);
+    console.error(`❌ OllaiBooks webhook failed for order ${order.orderNumber || order._id}:`, responseMsg);
 
     await Order.findByIdAndUpdate(order._id, {
       $set: {

@@ -230,14 +230,6 @@ const DancingSanta3D = () => {
     pomPom.position.set(0.14, 0.63, -0.03);
     hatGroup.add(pomPom);
 
-    // Floating 3D Snow Orbs around Santa
-    const miniOrbs = Array.from({ length: 6 }, (_, i) => {
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), whiteFurMat);
-      orb.userData = { angle: (i / 6) * Math.PI * 2, radius: 1.05 + (i % 2) * 0.18, speed: 1.1 + i * 0.15, yBase: 0.6 + (i % 3) * 0.45 };
-      scene.add(orb);
-      return orb;
-    });
-
     const clock = new THREE.Clock();
 
     const animate = () => {
@@ -273,17 +265,6 @@ const DancingSanta3D = () => {
       headGroup.rotation.z = Math.sin(beat * 0.5 + 0.5) * 0.14;
       headGroup.rotation.x = Math.sin(beat) * 0.08;
       hatGroup.rotation.z = Math.sin(beat - 0.5) * 0.1;
-
-      // Swirling snow orbs
-      for (const orb of miniOrbs) {
-        const d = orb.userData;
-        const a = d.angle + t * d.speed;
-        orb.position.set(
-          Math.cos(a) * d.radius,
-          d.yBase + Math.sin(t * 2 + d.angle) * 0.16,
-          Math.sin(a) * d.radius
-        );
-      }
 
       renderer.render(scene, camera);
       animationId = window.requestAnimationFrame(animate);

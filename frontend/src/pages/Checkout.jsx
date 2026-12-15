@@ -1054,7 +1054,7 @@ const Checkout = () => {
         { timeout: 60000 }
       );
 
-      const { razorpayOrder, orderId, orderNumber } = res.data.data;
+      const { razorpayKeyId, razorpayOrder, orderId, orderNumber } = res.data.data;
 
       if (isWhatsAppOrder) {
         if (!directItem) dispatch(clearCart());
@@ -1094,7 +1094,7 @@ const Checkout = () => {
       if (!razorpayOrder?.id) throw new Error('Invalid order response');
 
       const options = {
-        key: razorpayKey,
+        key: razorpayKeyId || razorpayKey,
         amount: razorpayOrder.amount,
         currency: "INR",
         name: "The Chocolate Mine",

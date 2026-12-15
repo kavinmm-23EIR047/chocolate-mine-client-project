@@ -5,14 +5,17 @@ const axios = require('axios');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Addon = require('../models/Addon');
+const User = require('../models/User');
 const { CUSTOM_CAKE_SKU, resolveOrderItemSku } = require('./skuService');
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const getBilldeskConfig = () => {
   const webhookUrl = process.env.BILLDESK_WEBHOOK_URL;
   const webhookSecret = process.env.BILLDESK_WEBHOOK_SECRET;
 
   if (!webhookUrl || !webhookSecret) {
-    console.warn('⚠️ BillDesk webhook env missing (BILLDESK_WEBHOOK_URL / BILLDESK_WEBHOOK_SECRET); skipping sync');
+    console.warn('⚠️ OllaiBooks webhook env missing (BILLDESK_WEBHOOK_URL / BILLDESK_WEBHOOK_SECRET); skipping sync');
     return null;
   }
 
@@ -22,20 +25,37 @@ const getBilldeskConfig = () => {
   };
 };
 
-const postSignedWebhook = async (url, payload, webhookSecret) => {
+const postSignedWebhook = async (url, payload, webhookSecret, maxAttempts = 3) => {
   const body = JSON.stringify(payload);
   const signature = crypto
     .createHmac('sha256', webhookSecret)
     .update(body)
     .digest('hex');
 
-  return axios.post(url, body, {
-    headers: {
-      'Content-Type': 'application/json',
-      'x-billpilot-signature': `sha256=${signature}`,
-    },
-    timeout: 15000,
-  });
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-billpilot-signature': `sha256=${signature}`,
+  };
+
+  let lastErr;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await axios.post(url, body, {
+        headers,
+        timeout: 60000,
+      });
+    } catch (err) {
+      lastErr = err;
+      const status = err.response?.status;
+      const retryable = !status || status >= 500 || status === 429;
+      if (!retryable || attempt === maxAttempts) {
+        throw err;
+      }
+      console.warn(`⚠️ OllaiBooks webhook attempt ${attempt} failed (${status || err.message}), retrying...`);
+      await sleep(attempt * 2000);
+    }
+  }
+  throw lastErr;
 };
 
 const resolveItemVariant = (item) => {
@@ -124,7 +144,7 @@ const buildBilldeskItems = async (order) => {
         sku: addonSku,
         name: addon.name || addonDoc?.name || 'Add-on',
         quantity: addonQty,
-        unitPrice: Number(addon.price || 0),
+        unitPrice: Number(addon.price ?? addonDoc?.price ?? 0),
       });
     }
   }
@@ -134,6 +154,13 @@ const buildBilldeskItems = async (order) => {
 
 const buildBilldeskPayload = async (order) => {
   const items = await buildBilldeskItems(order);
+
+  let customerEmail = order.userId?.email || undefined;
+  if (!customerEmail && order.userId && /^[0-9a-fA-F]{24}$/.test(String(order.userId))) {
+    const userDoc = await User.findById(order.userId).select('email').lean().catch(() => null);
+    customerEmail = userDoc?.email || undefined;
+  }
+
   const addressParts = [
     order.address?.houseNo,
     order.address?.street,
@@ -143,6 +170,16 @@ const buildBilldeskPayload = async (order) => {
     .filter(Boolean);
 
   const itemCouponCode = (order.items || []).map((i) => i.couponCode).find(Boolean);
+
+  const customer = {
+    name: order.address?.fullName || 'Customer',
+    phone: order.address?.phone || '',
+    address: addressParts.join(', ') || 'Coimbatore',
+    city: order.address?.city || 'Coimbatore',
+    state: order.address?.state || 'Tamil Nadu',
+    pincode: order.address?.pincode || '',
+  };
+  if (customerEmail) customer.email = customerEmail;
 
   return {
     eventId: `order-${order.orderNumber || order._id}-paid`,
@@ -166,14 +203,7 @@ const buildBilldeskPayload = async (order) => {
       .map((part) => (typeof part === 'string' ? part.trim() : ''))
       .filter(Boolean)
       .join(' | '),
-    customer: {
-      name: order.address?.fullName || 'Customer',
-      phone: order.address?.phone || '',
-      address: addressParts.join(', ') || 'Coimbatore',
-      city: order.address?.city || 'Coimbatore',
-      state: order.address?.state || 'Tamil Nadu',
-      pincode: order.address?.pincode || '',
-    },
+    customer,
     items,
   };
 };
@@ -200,6 +230,7 @@ const sendOrderToBillDesk = async (order) => {
       throw new Error('No billable SKU items found for order');
     }
 
+    console.log(`📤 Sending order ${payload.externalOrderId} to OllaiBooks webhook...`);
     const response = await postSignedWebhook(config.webhookUrl, payload, config.webhookSecret);
 
     await Order.findByIdAndUpdate(order._id, {
@@ -214,12 +245,12 @@ const sendOrderToBillDesk = async (order) => {
       },
     });
 
-    console.log(`✅ Order ${payload.externalOrderId} synced to BillDesk (${response.status})`);
+    console.log(`✅ Order ${payload.externalOrderId} synced to OllaiBooks (${response.status})`);
     return { synced: true, statusCode: response.status, payload };
   } catch (err) {
     const statusCode = err.response?.status || null;
     const responseMsg = err.response?.data ? JSON.stringify(err.response.data) : err.message;
-    console.error(`❌ BillDesk webhook failed for order ${order.orderNumber || order._id}:`, responseMsg);
+    console.error(`❌ OllaiBooks webhook failed for order ${order.orderNumber || order._id}:`, responseMsg);
 
     await Order.findByIdAndUpdate(order._id, {
       $set: {
@@ -269,12 +300,12 @@ const syncOrderStatusToBillDesk = async (order) => {
       config.webhookSecret
     );
 
-    console.log(`✅ Order ${externalOrderId} status (${order.orderStatus}) synced to BillDesk (${response.status})`);
+    console.log(`✅ Order ${externalOrderId} status (${order.orderStatus}) synced to OllaiBooks (${response.status})`);
     return { synced: true, statusCode: response.status, payload: statusPayload };
   } catch (err) {
     const statusCode = err.response?.status || null;
     const responseMsg = err.response?.data ? JSON.stringify(err.response.data) : err.message;
-    console.error(`❌ BillDesk status webhook failed for order ${externalOrderId}:`, responseMsg);
+    console.error(`❌ OllaiBooks status webhook failed for order ${externalOrderId}:`, responseMsg);
     return { synced: false, statusCode, error: responseMsg };
   }
 };

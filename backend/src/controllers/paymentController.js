@@ -760,6 +760,7 @@ exports.createRazorpayOrder = asyncHandler(async (req, res) => {
     return res.status(200).json({
       status: 'success',
       data: {
+        razorpayKeyId: process.env.RAZORPAY_KEY_ID,
         razorpayOrder: { id: existingPendingOrder.razorpayOrderId, amount: existingPendingOrder.total * 100 },
         orderId: existingPendingOrder._id,
         orderNumber: existingPendingOrder.orderNumber,
@@ -826,7 +827,7 @@ exports.createRazorpayOrder = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     status: 'success',
-    data: { razorpayOrder, orderId: order._id, orderNumber: order.orderNumber, pricing: { subtotal, deliveryCharge, convenienceFee, gst, total } }
+    data: { razorpayKeyId: process.env.RAZORPAY_KEY_ID, razorpayOrder, orderId: order._id, orderNumber: order.orderNumber, pricing: { subtotal, deliveryCharge, convenienceFee, gst, total } }
   });
 });
 
@@ -847,6 +848,7 @@ const reconcilePaidOrder = async ({ order, razorpayPaymentId, razorpaySignature 
 
   if (updatedOrder) {
     await cacheService.del(`cart:${order.userId?._id || order.userId}`);
+    billdeskService.sendOrderToBillDesk(finalOrder).catch(err => console.error('BillDesk sync error:', err.message));
     try {
       const notificationManager = require('../services/notificationManager');
       for (const item of order.items || []) {
@@ -873,7 +875,6 @@ const reconcilePaidOrder = async ({ order, razorpayPaymentId, razorpaySignature 
         }
       }
       notificationManager.notifyOrderSuccess(await finalOrder.populate('userId')).catch(err => console.error(err));
-      billdeskService.sendOrderToBillDesk(finalOrder).catch(err => console.error('BillDesk sync error:', err.message));
     } catch (err) {
       console.error('Failed to load notification manager:', err);
     }

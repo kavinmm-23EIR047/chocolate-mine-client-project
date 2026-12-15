@@ -37,6 +37,7 @@ router.post('/orders/:id/delivery-otp/send', orderController.sendDeliveryOtp);
 router.post('/orders/:id/delivery-otp/verify', orderController.verifyDeliveryOtp);
 router.get('/orders/:id/invoice', adminController.downloadInvoice);
 router.post('/orders/:id/resend-invoice', adminController.resendInvoice);
+router.post('/orders/:id/sync-bill', adminController.syncOrderToBill);
 
 // --- KOT Management ---
 const staffController = require('../controllers/staffController');

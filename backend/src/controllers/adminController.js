@@ -743,3 +743,55 @@ exports.getUserOrders = asyncHandler(async (req, res, next) => {
     data: orders
   });
 });
+
+// @desc    Manually trigger / re-sync a paid or confirmed order to OlaiBooks (BillDesk)
+// @route   POST /api/v1/admin/orders/:id/sync-bill
+// @access  Admin Only
+exports.syncOrderToBill = asyncHandler(async (req, res, next) => {
+  const Order = require('../models/Order');
+  const billdeskService = require('../services/billdeskService');
+
+  const order = await Order.findById(req.params.id).populate('userId', 'name email phone');
+  if (!order) {
+    return next(new AppError('Order not found', 404));
+  }
+
+  const isFailedOrUnpaid =
+    order.orderStatus === 'failed' ||
+    order.orderStatus === 'awaiting_payment' ||
+    order.paymentStatus === 'failed' ||
+    (order.paymentMethod === 'ONLINE' && order.paymentStatus !== 'paid');
+
+  if (isFailedOrUnpaid) {
+    return next(new AppError('Only paid or confirmed orders can be sent to bill.', 400));
+  }
+
+  const force = Boolean(req.body?.force);
+  const result = await billdeskService.sendOrderToBillDesk(order, { force });
+
+  if (result.skipped) {
+    if (result.reason === 'missing_env') {
+      return next(new AppError('OlaiBooks webhook environment variables are not configured.', 400));
+    }
+    if (result.reason === 'already_synced') {
+      return res.status(200).json({
+        status: 'success',
+        alreadySynced: true,
+        message: 'Order is already synced to bill.',
+        data: order,
+      });
+    }
+    return next(new AppError(`Unable to sync order (${result.reason}).`, 400));
+  }
+
+  if (!result.synced) {
+    return next(new AppError(`Bill sync failed: ${result.error || 'Unknown webhook error'}`, 502));
+  }
+
+  const updatedOrder = await Order.findById(order._id);
+  res.status(200).json({
+    status: 'success',
+    message: `Order #${order.orderNumber || order._id} sent to OlaiBooks bill.`,
+    data: updatedOrder,
+  });
+});

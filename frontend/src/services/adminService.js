@@ -55,6 +55,9 @@ const adminService = {
   resendInvoice: (id) =>
     api.post(`/admin/orders/${id}/resend-invoice`),
 
+  syncOrderToBill: (id, force = false) =>
+    api.post(`/admin/orders/${id}/sync-bill`, { force }),
+
   /* ----------------------------------------
      KOT (Kitchen Order Ticket)
   ---------------------------------------- */

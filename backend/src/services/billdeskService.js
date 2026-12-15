@@ -208,7 +208,7 @@ const buildBilldeskPayload = async (order) => {
   };
 };
 
-const sendOrderToBillDesk = async (order) => {
+const sendOrderToBillDesk = async (order, { force = false } = {}) => {
   const config = getBilldeskConfig();
   if (!config) {
     return { skipped: true, reason: 'missing_env' };
@@ -218,7 +218,7 @@ const sendOrderToBillDesk = async (order) => {
     return { skipped: true, reason: 'missing_order' };
   }
 
-  if (order.billdeskSync?.synced) {
+  if (!force && order.billdeskSync?.synced) {
     return { skipped: true, reason: 'already_synced' };
   }
 

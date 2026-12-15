@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ShoppingBag, Eye, ChefHat, Filter, Download, RefreshCw, Info, Package, ChevronDown, ChevronUp,
-  X, Volume2, VolumeX, Search, MapPin, Truck, CheckCircle2, Phone, Receipt, Navigation, ArrowLeft
+  X, Volume2, VolumeX, Search, MapPin, Truck, CheckCircle2, Phone, Receipt, Navigation, ArrowLeft, Send
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import io from 'socket.io-client';
@@ -25,6 +25,17 @@ import OrderStatusDropdown from '../../components/orders/OrderStatusDropdown';
 
 const STATUS_ORDER = ["confirmed", "out_for_delivery", "delivered"];
 
+const canSyncToBill = (order) => {
+  if (!order) return false;
+  if (order.orderStatus === 'failed' || order.orderStatus === 'awaiting_payment' || order.paymentStatus === 'failed') {
+    return false;
+  }
+  if (order.paymentMethod === 'ONLINE' && order.paymentStatus !== 'paid') {
+    return false;
+  }
+  return true;
+};
+
 /* ─────────────────────────────────────────────────────────────
    CLEAN FULL-PAGE ORDER DETAILS VIEW (UPDATED FONT SIZES)
 ───────────────────────────────────────────────────────────── */
@@ -32,6 +43,7 @@ const AdminOrderDetailsView = ({ orderId, onBack }) => {
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [syncingBill, setSyncingBill] = useState(false);
   const [expandedItems, setExpandedItems] = useState({});
   const customerPhone = order?.address?.phone || order?.user?.phone;
 
@@ -90,6 +102,21 @@ const AdminOrderDetailsView = ({ orderId, onBack }) => {
       await fetchOrder();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update status');
+    }
+  };
+
+  const handleSyncBill = async () => {
+    if (!order || syncingBill) return;
+    try {
+      setSyncingBill(true);
+      const isAlreadySynced = Boolean(order.billdeskSync?.synced);
+      const res = await adminService.syncOrderToBill(order._id, isAlreadySynced);
+      toast.success(res.data?.message || 'Order sent to OlaiBooks bill.');
+      await fetchOrder();
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Failed to sync order to bill');
+    } finally {
+      setSyncingBill(false);
     }
   };
 
@@ -185,6 +212,17 @@ const AdminOrderDetailsView = ({ orderId, onBack }) => {
           <Button icon={ChefHat} variant="outline" onClick={() => adminService.printKOT(order._id)} className="w-full sm:w-auto">
             KOT TICKET
           </Button>
+          {canSyncToBill(order) && (
+            <Button
+              icon={Send}
+              variant={order.billdeskSync?.synced ? 'outline' : 'secondary'}
+              disabled={syncingBill}
+              onClick={handleSyncBill}
+              className="w-full sm:w-auto"
+            >
+              {syncingBill ? 'SENDING...' : order.billdeskSync?.synced ? 'RE-SYNC BILL' : 'SEND TO BILL'}
+            </Button>
+          )}
           <Button icon={Download} onClick={handleDownloadInvoice} variant="primary" className="w-full sm:w-auto">
             INVOICE
           </Button>
@@ -474,6 +512,18 @@ const AdminOrderDetailsView = ({ orderId, onBack }) => {
                 <span className="font-bold text-heading">{order.paymentMethod || 'ONLINE'}</span>
               </div>
 
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-muted font-semibold">OlaiBooks Bill Sync</span>
+                <Badge variant={order.billdeskSync?.synced ? 'success' : 'warning'}>
+                  {order.billdeskSync?.synced ? 'SYNCED' : 'NOT SYNCED'}
+                </Badge>
+              </div>
+              {order.billdeskSync?.lastError && !order.billdeskSync?.synced && (
+                <p className="text-xs text-red-500 font-medium break-words">
+                  Last Bill Sync Error: {order.billdeskSync.lastError}
+                </p>
+              )}
+
               {order.paymentMethod === 'ONLINE' && order.paymentStatus !== 'paid' && (
                 <div className="mt-4 p-4 bg-red-600 text-white rounded-2xl shadow-md">
                   <p className="text-sm font-black uppercase tracking-wider mb-1 flex items-center gap-2">
@@ -507,6 +557,7 @@ const AdminOrders = () => {
   const [serviceHoursInfo, setServiceHoursInfo] = useState(null);
   const [notificationsMuted, setNotificationsMuted] = useState(false);
   const [orderSearch, setOrderSearch] = useState('');
+  const [syncingBillId, setSyncingBillId] = useState(null);
 
   const socketRef = useRef(null);
   const { playSound, toggleMute, testSounds } = useNotificationSound();
@@ -615,6 +666,21 @@ const AdminOrders = () => {
       await fetchOrders();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update status');
+    }
+  };
+
+  const handleSyncBill = async (order) => {
+    if (!order?._id || syncingBillId) return;
+    try {
+      setSyncingBillId(order._id);
+      const isAlreadySynced = Boolean(order.billdeskSync?.synced);
+      const res = await adminService.syncOrderToBill(order._id, isAlreadySynced);
+      toast.success(res.data?.message || `Order #${getOrderDisplayId(order)} sent to bill.`);
+      await fetchOrders();
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Failed to send order to bill');
+    } finally {
+      setSyncingBillId(null);
     }
   };
 
@@ -843,6 +909,35 @@ const AdminOrders = () => {
                             <ChefHat size={14} />
                             <span>KOT</span>
                           </button>
+                          {canSyncToBill(order) && (
+                            <button
+                              onClick={() => handleSyncBill(order)}
+                              disabled={syncingBillId === order._id}
+                              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black transition-all shadow-xs cursor-pointer shrink-0 disabled:opacity-60 ${
+                                order.billdeskSync?.synced
+                                  ? 'bg-emerald-600/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-600/25'
+                                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              }`}
+                              title={
+                                order.billdeskSync?.synced
+                                  ? 'Synced to OlaiBooks bill (click to re-send)'
+                                  : 'Send missing order to OlaiBooks bill'
+                              }
+                            >
+                              {syncingBillId === order._id ? (
+                                <RefreshCw size={14} className="animate-spin" />
+                              ) : (
+                                <Send size={14} />
+                              )}
+                              <span>
+                                {syncingBillId === order._id
+                                  ? 'Syncing...'
+                                  : order.billdeskSync?.synced
+                                    ? 'Billed'
+                                    : 'Send Bill'}
+                              </span>
+                            </button>
+                          )}
                           <button
                             onClick={() => navigate(`/admin/orders/${order._id}`)}
                             className="p-2 bg-heading text-background hover:opacity-90 rounded-xl transition-all shrink-0 shadow-xs cursor-pointer flex items-center justify-center w-8 h-8"
@@ -971,6 +1066,36 @@ const AdminOrders = () => {
                   >
                     <ChefHat size={14} /> Print KOT
                   </button>
+
+                  {canSyncToBill(order) && (
+                    <button
+                      onClick={() => handleSyncBill(order)}
+                      disabled={syncingBillId === order._id}
+                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-60 ${
+                        order.billdeskSync?.synced
+                          ? 'bg-emerald-600/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-600/25'
+                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      }`}
+                      title={
+                        order.billdeskSync?.synced
+                          ? 'Synced to OlaiBooks bill (click to re-send)'
+                          : 'Send missing order to OlaiBooks bill'
+                      }
+                    >
+                      {syncingBillId === order._id ? (
+                        <RefreshCw size={14} className="animate-spin" />
+                      ) : (
+                        <Send size={14} />
+                      )}
+                      <span>
+                        {syncingBillId === order._id
+                          ? 'Syncing...'
+                          : order.billdeskSync?.synced
+                            ? 'Billed'
+                            : 'Send Bill'}
+                      </span>
+                    </button>
+                  )}
 
                   {order.orderStatus === 'delivered' && (
                     <button

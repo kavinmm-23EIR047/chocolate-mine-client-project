@@ -10,6 +10,7 @@ const invoiceService = require('../services/invoiceService');
 const notificationManager = require('../services/notificationManager');
 const smsService = require('../services/smsService');
 const emailService = require('../services/emailService');
+const billdeskService = require('../services/billdeskService');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 
@@ -239,6 +240,7 @@ exports.updateStatus = asyncHandler(async (req, res, next) => {
   
   // Trigger Push Notifications, Email, and WhatsApp asynchronously
   notificationManager.handleStatusChange(order, status).catch(console.error);
+  billdeskService.syncOrderStatusToBillDesk(order).catch(err => console.error('BillDesk status sync error:', err.message));
 
   res.status(200).json({
     status: 'success',
@@ -463,6 +465,7 @@ exports.verifyDeliveryOtp = asyncHandler(async (req, res, next) => {
 
   // Trigger notifications asynchronously
   notificationManager.handleStatusChange(order, 'delivered').catch(console.error);
+  billdeskService.syncOrderStatusToBillDesk(order).catch(err => console.error('BillDesk status sync error:', err.message));
 
   res.status(200).json({
     status: 'success',

@@ -3,6 +3,7 @@ const PDFDocument = require('pdfkit');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const InShopOrder = require('../models/InShopOrder');
+const billdeskService = require('../services/billdeskService');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 
@@ -547,6 +548,7 @@ exports.updateKitchenStatus = asyncHandler(async (req, res, next) => {
   } catch (err) {
     console.error('Failed to trigger handleStatusChange notification:', err);
   }
+  billdeskService.syncOrderStatusToBillDesk(order).catch(err => console.error('BillDesk status sync error:', err.message));
 
   // Return formatted response with order details
   const responseData = {
@@ -720,6 +722,7 @@ exports.updateKitchenStatus = asyncHandler(async (req, res, next) => {
   // Trigger Notifications asynchronously
   const notificationManager = require('../services/notificationManager');
   notificationManager.handleStatusChange(order, status).catch(console.error);
+  billdeskService.syncOrderStatusToBillDesk(order).catch(err => console.error('BillDesk status sync error:', err.message));
 
   res.status(200).json({
     status: 'success',

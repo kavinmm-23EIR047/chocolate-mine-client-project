@@ -14,7 +14,6 @@ import GoogleStyleMapLayer from './map/GoogleStyleMapLayer';
 import AnimatedDeliveryRoute from './map/AnimatedDeliveryRoute';
 import { 
   POPULAR_COIMBATORE_AREAS, 
-  COIMBATORE_PINCODES,
   searchCoimbatoreLocal,
   findNearestCoimbatoreArea,
   lookupPincode, 
@@ -55,6 +54,50 @@ const shopDivIcon = L.divIcon({
   iconSize: [0, 0],
   iconAnchor: [0, 0]
 });
+
+const escapeHtml = (str) =>
+  String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// Route-preview destination marker icon (used only while previewing full route)
+const createRoutePinIcon = ({ label, isOutOfRadius, isAtShop }) => {
+  const pillBg = isOutOfRadius
+    ? 'background: #dc2626; border-color: #ef4444;'
+    : isAtShop
+      ? 'background: #d97706; border-color: #f59e0b;'
+      : 'background: #020617; border-color: rgba(51,65,85,0.9);';
+  const dotColor = isOutOfRadius ? '#fecaca' : isAtShop ? '#fef3c7' : '#34d399';
+  const pinFill = isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#EA4335';
+  const pinCore = isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#C5221F';
+  const text = isOutOfRadius
+    ? `Outside ${DELIVERY_RADIUS_KM}km Limit`
+    : isAtShop
+      ? 'Bakery Shop Location'
+      : escapeHtml(label || 'Selected Location');
+
+  return L.divIcon({
+    className: 'custom-route-dest-pin-icon',
+    html: `
+      <div style="position: relative; width: max-content; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none;">
+        <div style="${pillBg} color: #ffffff; padding: 4px 11px; border-radius: 9999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 16px rgba(0,0,0,0.42); border: 1.5px solid; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; font-family: system-ui, sans-serif;">
+          <span style="width: 7px; height: 7px; border-radius: 9999px; background: ${dotColor}; flex-shrink: 0;"></span>
+          <span style="overflow: hidden; text-overflow: ellipsis;">${text}</span>
+        </div>
+        <svg width="32" height="42" viewBox="0 0 26 36" fill="none" style="flex-shrink: 0; max-width: none; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45));">
+          <path d="M13 0C5.82 0 0 5.82 0 13C0 22.75 13 36 13 36S26 22.75 26 13C26 5.82 20.18 0 13 0Z" fill="${pinFill}" />
+          <circle cx="13" cy="13" r="5" fill="#FFFFFF" />
+          <circle cx="13" cy="13" r="2.5" fill="${pinCore}" />
+        </svg>
+      </div>
+    `,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0]
+  });
+};
 
 const extractPincode = (data) => {
   if (!data) return '';
@@ -119,59 +162,48 @@ const formatAddressDetails = (data, lat, lng) => {
   };
 };
 
-const escapeHtml = (str) =>
-  String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+// React Leaflet Map Controller:
+// Scrolling/dragging the map moves the location under the fixed center pin,
+// while zooming (+ / -, scroll wheel, pinch) and programmatic fitBounds NEVER alter the pinned spot.
+const MapController = ({
+  onMapDragStart,
+  onMapDragEnd,
+  onMapClick,
+  setMapInstance,
+  suppressMoveRef,
+  isRoutePreview
+}) => {
+  const wasDraggedRef = useRef(false);
+  const isZoomingRef = useRef(false);
 
-// Custom Draggable Delivery Pin Icon (tip anchored exactly at [lat, lng])
-const createDeliveryPinIcon = ({ label, isOutOfRadius, isAtShop, isDragging }) => {
-  const pillBg = isOutOfRadius
-    ? 'background: #dc2626; border-color: #ef4444;'
-    : isAtShop
-      ? 'background: #d97706; border-color: #f59e0b;'
-      : 'background: #020617; border-color: rgba(51,65,85,0.9);';
-  const dotColor = isOutOfRadius ? '#fecaca' : isAtShop ? '#fef3c7' : '#34d399';
-  const pinFill = isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#EA4335';
-  const pinCore = isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#C5221F';
-  const text = isDragging
-    ? 'Drop pin here...'
-    : isOutOfRadius
-      ? `Outside ${DELIVERY_RADIUS_KM}km Limit`
-      : isAtShop
-        ? 'Bakery Shop Location'
-        : escapeHtml(label || 'Delivery Location');
-
-  return L.divIcon({
-    className: 'custom-delivery-pin-icon',
-    html: `
-      <div style="position: relative; width: max-content; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); cursor: grab; pointer-events: auto;">
-        <div style="${pillBg} color: #ffffff; padding: 4px 11px; border-radius: 9999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 16px rgba(0,0,0,0.42); border: 1.5px solid; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; font-family: system-ui, sans-serif;">
-          <span style="width: 7px; height: 7px; border-radius: 9999px; background: ${dotColor}; flex-shrink: 0;"></span>
-          <span style="overflow: hidden; text-overflow: ellipsis;">${text}</span>
-        </div>
-        <div style="position: relative; display: flex; flex-direction: column; align-items: center; transform: ${isDragging ? 'translateY(-6px) scale(1.08)' : 'scale(1)'}; transition: transform 150ms ease;">
-          <svg width="34" height="44" viewBox="0 0 26 36" fill="none" style="flex-shrink: 0; max-width: none; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45));">
-            <path d="M13 0C5.82 0 0 5.82 0 13C0 22.75 13 36 13 36S26 22.75 26 13C26 5.82 20.18 0 13 0Z" fill="${pinFill}" />
-            <circle cx="13" cy="13" r="5" fill="#FFFFFF" />
-            <circle cx="13" cy="13" r="2.5" fill="${pinCore}" />
-          </svg>
-        </div>
-      </div>
-    `,
-    iconSize: [0, 0],
-    iconAnchor: [0, 0]
-  });
-};
-
-// React Leaflet Map Controller (click-to-pin without overwriting pin on zoom/pan)
-const MapController = ({ onMapClick, setMapInstance }) => {
   const map = useMapEvents({
+    dragstart() {
+      if (isRoutePreview) return;
+      suppressMoveRef.current = false;
+      wasDraggedRef.current = true;
+      onMapDragStart();
+    },
+    zoomstart() {
+      isZoomingRef.current = true;
+    },
+    zoomend() {
+      isZoomingRef.current = false;
+    },
+    moveend() {
+      if (suppressMoveRef.current) {
+        suppressMoveRef.current = false;
+        wasDraggedRef.current = false;
+        return;
+      }
+      if (!wasDraggedRef.current || isZoomingRef.current || isRoutePreview) {
+        wasDraggedRef.current = false;
+        return;
+      }
+      wasDraggedRef.current = false;
+      const center = map.getCenter();
+      onMapDragEnd({ lat: center.lat, lng: center.lng });
+    },
     click(e) {
-      map.panTo(e.latlng, { animate: true, duration: 0.35 });
       if (onMapClick) {
         onMapClick({ lat: e.latlng.lat, lng: e.latlng.lng });
       }
@@ -211,7 +243,8 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
 
   const [position, setPosition] = useState(startingPos);
   const [mapInstance, setMapInstance] = useState(null);
-  const [isDraggingPin, setIsDraggingPin] = useState(false);
+  const [isMapMoving, setIsMapMoving] = useState(false);
+  const [isRoutePreview, setIsRoutePreview] = useState(false);
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [isLocatingUser, setIsLocatingUser] = useState(false);
   const [distance, setDistance] = useState(null);
@@ -228,6 +261,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
   const [isLoadingOnlineSearch, setIsLoadingOnlineSearch] = useState(false);
 
   const reverseGeocodeTimerRef = useRef(null);
+  const suppressMoveRef = useRef(false);
   const chipsContainerRef = useRef(null);
 
   // Distance & Delivery Calculation
@@ -274,30 +308,6 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
     };
   }, [position, isAtShop]);
 
-  // Fit full Shop -> Destination animated route without altering pinned coordinates
-  const fitFullRoute = useCallback((coordsOverride) => {
-    if (!mapInstance) return;
-    const pts = Array.isArray(coordsOverride) && coordsOverride.length >= 2
-      ? coordsOverride
-      : [
-          [SHOP_LAT, SHOP_LNG],
-          [position.lat, position.lng]
-        ];
-    if (pts.length < 2) return;
-    try {
-      const bounds = L.latLngBounds(pts);
-      mapInstance.fitBounds(bounds, {
-        paddingTopLeft: [82, 92],
-        paddingBottomRight: [82, 108],
-        maxZoom: 15,
-        animate: true,
-        duration: 0.7
-      });
-    } catch {
-      // Ignore if map not ready
-    }
-  }, [mapInstance, position.lat, position.lng]);
-
   // Reverse Geocoding Function
   const fetchAddressForCoords = useCallback(async (lat, lng) => {
     setIsGeocoding(true);
@@ -322,8 +332,8 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
     }
   }, []);
 
-  // Update pinned location explicitly (map tap, pin drag, search, chip, or GPS)
-  const updatePinLocation = useCallback((newPos) => {
+  // Update position from user drag or map click
+  const applyNewPosition = useCallback((newPos) => {
     const nextPos = { lat: Number(newPos.lat), lng: Number(newPos.lng) };
     setPosition(nextPos);
 
@@ -348,33 +358,29 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
     }, 280);
   }, [fetchAddressForCoords]);
 
-  const deliveryPinIcon = useMemo(
-    () =>
-      createDeliveryPinIcon({
-        label: addressDetails.primary,
-        isOutOfRadius,
-        isAtShop,
-        isDragging: isDraggingPin
-      }),
-    [addressDetails.primary, isOutOfRadius, isAtShop, isDraggingPin]
-  );
+  // Map Drag Handlers (for scrolling map under fixed center pin)
+  const handleMapDragStart = useCallback(() => {
+    setIsMapMoving(true);
+    if (reverseGeocodeTimerRef.current) {
+      clearTimeout(reverseGeocodeTimerRef.current);
+    }
+  }, []);
 
-  const pinMarkerEventHandlers = useMemo(
-    () => ({
-      dragstart: () => {
-        setIsDraggingPin(true);
-        if (reverseGeocodeTimerRef.current) {
-          clearTimeout(reverseGeocodeTimerRef.current);
-        }
-      },
-      dragend: (e) => {
-        setIsDraggingPin(false);
-        const ll = e.target.getLatLng();
-        updatePinLocation({ lat: ll.lat, lng: ll.lng });
-      }
-    }),
-    [updatePinLocation]
-  );
+  const handleMapDragEnd = useCallback((newPos) => {
+    setIsMapMoving(false);
+    applyNewPosition(newPos);
+  }, [applyNewPosition]);
+
+  // Map Click Handler: smoothly center tapped point under pin & update location
+  const handleMapClick = useCallback((clickedPos) => {
+    setIsRoutePreview(false);
+    setIsMapMoving(false);
+    applyNewPosition(clickedPos);
+    if (mapInstance) {
+      suppressMoveRef.current = true;
+      mapInstance.panTo([clickedPos.lat, clickedPos.lng], { animate: true, duration: 0.35 });
+    }
+  }, [applyNewPosition, mapInstance]);
 
   // Initial geocode on mount
   useEffect(() => {
@@ -385,16 +391,65 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
     };
   }, [startingPos, fetchAddressForCoords]);
 
-  // Fly Map to coordinate smoothly
+  // Fly Map to coordinate smoothly without triggering drag overwrite
   const flyToCoords = useCallback((lat, lng, zoom = 16) => {
+    setIsRoutePreview(false);
     setPosition({ lat, lng });
     if (mapInstance && Number.isFinite(lat) && Number.isFinite(lng)) {
+      suppressMoveRef.current = true;
       mapInstance.flyTo([lat, lng], zoom, {
         duration: 0.6,
         easeLinearity: 0.25
       });
     }
   }, [mapInstance]);
+
+  // Return from Route Preview back to center-pin adjust mode on the current pin
+  const handleReturnToPin = useCallback(() => {
+    setIsRoutePreview(false);
+    if (mapInstance) {
+      suppressMoveRef.current = true;
+      mapInstance.flyTo([position.lat, position.lng], Math.max(mapInstance.getZoom() || 15, 16), {
+        duration: 0.5
+      });
+    }
+  }, [mapInstance, position.lat, position.lng]);
+
+  // Fit full Shop -> Destination animated route without altering pinned coordinates
+  const fitFullRoute = useCallback((coordsOverride) => {
+    if (!mapInstance) return;
+    const pts = Array.isArray(coordsOverride) && coordsOverride.length >= 2
+      ? coordsOverride
+      : [
+          [SHOP_LAT, SHOP_LNG],
+          [position.lat, position.lng]
+        ];
+    if (pts.length < 2) return;
+    try {
+      setIsRoutePreview(true);
+      suppressMoveRef.current = true;
+      const bounds = L.latLngBounds(pts);
+      mapInstance.fitBounds(bounds, {
+        paddingTopLeft: [82, 92],
+        paddingBottomRight: [82, 108],
+        maxZoom: 15,
+        animate: true,
+        duration: 0.7
+      });
+    } catch {
+      // Ignore if map not ready
+    }
+  }, [mapInstance, position.lat, position.lng]);
+
+  const routePinIcon = useMemo(
+    () =>
+      createRoutePinIcon({
+        label: addressDetails.primary,
+        isOutOfRadius,
+        isAtShop
+      }),
+    [addressDetails.primary, isOutOfRadius, isAtShop]
+  );
 
   // Quick Area Chip Click
   const handleSelectAreaChip = (area) => {
@@ -459,7 +514,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
               };
             });
 
-            setSuggestions(prev => {
+            setSuggestions(() => {
               const existingTitles = new Set(localMatches.map(m => m.title.toLowerCase()));
               const filteredOnline = onlineResults.filter(o => !existingTitles.has(o.title.toLowerCase()));
               return [...localMatches, ...filteredOnline].slice(0, 10);
@@ -524,7 +579,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
           onSuccess(pos);
         }
       },
-      (err) => {
+      () => {
         navigator.geolocation.clearWatch(watchId);
         navigator.geolocation.getCurrentPosition(onSuccess, onError, {
           enableHighAccuracy: true,
@@ -663,7 +718,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
                     ))
                   ) : !isLoadingOnlineSearch && searchQuery.trim().length >= 3 ? (
                     <div className="px-4 py-3 text-xs text-[var(--muted)] dark:text-[#D6BE9F] text-center">
-                      No exact match found — pick an area below or move the pin on the map.
+                      No exact match found — pick an area below or move the map under the pin.
                     </div>
                   ) : null}
                 </div>
@@ -730,11 +785,13 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
         </div>
       </div>
 
-      {/* ── 2. FLEXIBLE INTERACTIVE MAP VIEWPORT (LOCKED PIN ON ZOOM/PAN) ── */}
+      {/* ── 2. FLEXIBLE INTERACTIVE MAP VIEWPORT (FIXED CENTER PIN + CENTER-LOCKED ZOOM) ── */}
       <div className="relative flex-1 min-h-0 w-full overflow-hidden">
-        {/* Non-blocking interaction hint */}
+        {/* Helpful mode hint */}
         <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-[450] px-3 py-1 rounded-full bg-slate-950/85 text-white/95 text-[11px] sm:text-xs font-medium shadow-md border border-white/10 backdrop-blur-sm whitespace-nowrap">
-          Tap anywhere on map or drag pin — zoom freely anytime
+          {isRoutePreview
+            ? 'Viewing route — tap map or "Adjust Pin" to edit'
+            : 'Move map or tap anywhere to place pin • Zoom stays on pin'}
         </div>
 
         <div className="absolute inset-0 w-full h-full z-0">
@@ -742,7 +799,9 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
             center={startingPos}
             zoom={15}
             zoomControl={false}
-            doubleClickZoom={false}
+            scrollWheelZoom="center"
+            touchZoom="center"
+            doubleClickZoom="center"
             style={{ height: '100%', width: '100%' }}
           >
             <GoogleStyleMapLayer />
@@ -771,7 +830,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
                 durationMin={routeDurationMin}
                 isCalculating={isCalculatingRoute}
                 isOutOfRadius={isOutOfRadius}
-                paused={isDraggingPin}
+                paused={isMapMoving}
                 showInfoBadge
                 showCourier
               />
@@ -786,24 +845,95 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
               </Tooltip>
             </Marker>
 
-            {/* Draggable Delivery Pin Locked to Exact Coordinates */}
-            <Marker
-              position={[position.lat, position.lng]}
-              icon={deliveryPinIcon}
-              draggable={true}
-              autoPan={true}
-              zIndexOffset={1000}
-              eventHandlers={pinMarkerEventHandlers}
-            />
+            {/* Show destination marker at pinned coordinates while previewing the full route */}
+            {isRoutePreview && (
+              <Marker
+                position={[position.lat, position.lng]}
+                icon={routePinIcon}
+                interactive={false}
+                zIndexOffset={1000}
+              />
+            )}
 
             <MapController
-              onMapClick={updatePinLocation}
+              onMapDragStart={handleMapDragStart}
+              onMapDragEnd={handleMapDragEnd}
+              onMapClick={handleMapClick}
               setMapInstance={setMapInstance}
+              suppressMoveRef={suppressMoveRef}
+              isRoutePreview={isRoutePreview}
             />
           </MapContainer>
         </div>
 
-        {/* Bottom-Left GPS & Navigation Pills */}
+        {/* Center Red Pin Over Map Canvas (active in normal scroll-to-pin mode) */}
+        {!isRoutePreview && (
+          <>
+            <div
+              className={`absolute top-1/2 left-1/2 -translate-x-1/2 pointer-events-none z-[400] transition-all duration-200 ease-out flex flex-col items-center ${
+                isMapMoving ? '-translate-y-[calc(100%+12px)] scale-105' : '-translate-y-full scale-100'
+              }`}
+            >
+              <div className={`mb-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs md:text-sm font-semibold shadow-xl transition-all duration-200 flex items-center gap-1.5 whitespace-nowrap border ${
+                isMapMoving
+                  ? 'bg-slate-950 text-white border-slate-700 shadow-slate-900/50'
+                  : isOutOfRadius
+                  ? 'bg-red-600 text-white border-red-500 shadow-red-600/40'
+                  : isAtShop
+                  ? 'bg-amber-600 text-white border-amber-500 shadow-amber-600/40'
+                  : 'bg-slate-950 text-white border-slate-700/90 shadow-md'
+              }`}>
+                {isMapMoving ? (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
+                    <span>Setting location...</span>
+                  </>
+                ) : isOutOfRadius ? (
+                  <span>Outside {DELIVERY_RADIUS_KM}km Delivery Limit</span>
+                ) : isAtShop ? (
+                  <span>Bakery Shop Location</span>
+                ) : (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span className="truncate max-w-[180px] sm:max-w-[280px] md:max-w-[360px]">
+                      {addressDetails.primary || 'Selected Location'}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <div className="relative flex items-center justify-center">
+                <svg
+                  className="w-[30px] h-[40px] sm:w-[36px] sm:h-[46px] drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)]"
+                  viewBox="0 0 26 36"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M13 0C5.82 0 0 5.82 0 13C0 22.75 13 36 13 36S26 22.75 26 13C26 5.82 20.18 0 13 0Z"
+                    fill={isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#EA4335'}
+                  />
+                  <circle cx="13" cy="13" r="5" fill="#FFFFFF" />
+                  <circle cx="13" cy="13" r="2.5" fill={isOutOfRadius ? '#DC2626' : isAtShop ? '#D97706' : '#C5221F'} />
+                </svg>
+              </div>
+            </div>
+
+            {/* Ground Shadow Dot + Settle Ripple */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[399] flex items-center justify-center">
+              {!isMapMoving && !isAtShop && (
+                <div
+                  className={`dest-pin-ripple absolute top-1/2 left-1/2 w-6 h-6 rounded-full border-2 ${
+                    isOutOfRadius ? 'border-red-500/70' : 'border-[#4285f4]/70'
+                  }`}
+                />
+              )}
+              <div className={`rounded-full bg-black/40 blur-[1px] transition-all duration-200 ${isMapMoving ? 'w-3 h-1.5 opacity-20 scale-75' : 'w-4 h-2 sm:w-5 sm:h-2.5 opacity-55 scale-100'}`} />
+            </div>
+          </>
+        )}
+
+        {/* Bottom-Left GPS Pill & Route Controls */}
         <div className="absolute left-2.5 sm:left-4 bottom-3 sm:bottom-4 z-[450] flex items-center gap-2 pointer-events-auto flex-wrap">
           <button
             type="button"
@@ -820,26 +950,28 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
             <span>Use My Location</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => mapInstance?.flyTo([position.lat, position.lng], Math.max(mapInstance?.getZoom?.() || 16, 16), { duration: 0.5 })}
-            className="touch-compact h-10 sm:h-11 px-3 rounded-full bg-[var(--card)]/95 dark:bg-[#24120B]/95 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#E6B25A] hover:text-[#1A0C08] border border-[var(--border)] dark:border-[#522918] shadow-xl flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer"
-            title="Focus back on your pinned spot"
-          >
-            <MapPin size={15} className="text-red-500 shrink-0" />
-            <span className="hidden sm:inline">My Pin</span>
-          </button>
-
-          {!isAtShop && (
+          {isRoutePreview ? (
             <button
               type="button"
-              onClick={() => fitFullRoute(routeCoords)}
-              className="group touch-compact h-10 sm:h-11 px-3 rounded-full bg-[var(--card)]/95 dark:bg-[#24120B]/95 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#4285f4] hover:text-white border border-[var(--border)] dark:border-[#522918] shadow-xl flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer"
-              title="Show full delivery route from shop"
+              onClick={handleReturnToPin}
+              className="touch-compact h-10 sm:h-11 px-3 rounded-full bg-[#E6B25A] text-[#1A0C08] border border-[#E6B25A] shadow-xl flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer"
+              title="Zoom back to your pin to fine-tune location"
             >
-              <Route size={15} className="text-[#4285f4] group-hover:text-white transition-colors" />
-              <span className="hidden md:inline">View Route</span>
+              <MapPin size={15} />
+              <span>Adjust Pin</span>
             </button>
+          ) : (
+            !isAtShop && (
+              <button
+                type="button"
+                onClick={() => fitFullRoute(routeCoords)}
+                className="group touch-compact h-10 sm:h-11 px-3 rounded-full bg-[var(--card)]/95 dark:bg-[#24120B]/95 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#4285f4] hover:text-white border border-[var(--border)] dark:border-[#522918] shadow-xl flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer"
+                title="Show full delivery route from shop"
+              >
+                <Route size={15} className="text-[#4285f4] group-hover:text-white transition-colors" />
+                <span className="hidden md:inline">View Route</span>
+              </button>
+            )
           )}
 
           <button
@@ -853,7 +985,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
           </button>
         </div>
 
-        {/* Bottom-Right Zoom Controls (Visible on ALL devices — mobile, tablet, desktop) */}
+        {/* Bottom-Right Zoom Controls (Zoom strictly around the center pin) */}
         <div className="absolute right-2.5 sm:right-4 bottom-3 sm:bottom-4 z-[450] flex flex-col rounded-2xl bg-[var(--card)]/95 dark:bg-[#24120B]/95 border border-[var(--border)] dark:border-[#522918] shadow-xl overflow-hidden divide-y divide-[var(--border)] dark:divide-[#522918] pointer-events-auto">
           <button
             type="button"

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import { MapContainer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
@@ -13,6 +13,9 @@ import {
 import api from '../utils/api';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
+import GoogleStyleMapLayer from '../components/map/GoogleStyleMapLayer';
+import AnimatedDeliveryRoute from '../components/map/AnimatedDeliveryRoute';
+import { fetchDrivingRoute } from '../utils/geoUtils';
 import { formatCurrency } from '../utils/helpers';
 import 'leaflet/dist/leaflet.css';
 
@@ -100,6 +103,7 @@ const OrderTracking = () => {
   const [status, setStatus] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
   const [showFloatingPanel, setShowFloatingPanel] = useState(true);
+  const [routeData, setRouteData] = useState({ coordinates: [], distanceKm: null, durationMin: null });
   const prevStatusRef = useRef(null);
 
   // --- Real-Time Data Fetch Handler ---
@@ -162,21 +166,49 @@ const OrderTracking = () => {
   }, [order]);
 
   const distance = useMemo(() => {
+    if (Number.isFinite(routeData.distanceKm)) return routeData.distanceKm;
     return calculateDistance(SHOP_POS[0], SHOP_POS[1], userPos[0], userPos[1]);
-  }, [userPos]);
+  }, [routeData.distanceKm, userPos]);
 
   const timeToArrive = useMemo(() => {
+    if (Number.isFinite(routeData.durationMin) && routeData.durationMin > 0) {
+      return routeData.durationMin;
+    }
     return Math.max(5, Math.round(distance * 5 + 5));
-  }, [distance]);
+  }, [routeData.durationMin, distance]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDrivingRoute(userPos[0], userPos[1])
+      .then((res) => {
+        if (!cancelled) {
+          setRouteData({
+            coordinates: res.coordinates || [],
+            distanceKm: res.distanceKm,
+            durationMin: res.durationMin
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRouteData({ coordinates: [], distanceKm: null, durationMin: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userPos]);
 
   const riderPos = useMemo(() => {
     if (status < 2) return SHOP_POS;
+    if (routeData.coordinates.length >= 2) {
+      const idx = Math.floor(routeData.coordinates.length * 0.4);
+      return routeData.coordinates[idx];
+    }
     // Dynamic interpolation: 40% along the route
     return [
       SHOP_POS[0] + (userPos[0] - SHOP_POS[0]) * 0.4,
       SHOP_POS[1] + (userPos[1] - SHOP_POS[1]) * 0.4
     ];
-  }, [status, userPos]);
+  }, [status, userPos, routeData.coordinates]);
 
   const mapBounds = useMemo(() => {
     const locations = [SHOP_POS, userPos];
@@ -384,11 +416,19 @@ const OrderTracking = () => {
               style={{ height: '100%', width: '100%' }}
               zoomControl={false}
             >
-              <TileLayer
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                attribution='&copy; <a href="https://osm.org/copyright">OpenStreetMap</a> contributors'
-              />
+              <GoogleStyleMapLayer />
               <ChangeView bounds={mapBounds} />
+
+              <AnimatedDeliveryRoute
+                origin={SHOP_POS}
+                destination={userPos}
+                coordinates={routeData.coordinates}
+                distanceKm={distance}
+                durationMin={timeToArrive}
+                isCancelled={isCancelled}
+                showInfoBadge={!isCancelled}
+                showCourier={status === 2 && !isCancelled}
+              />
 
               <Marker position={SHOP_POS} icon={icons.bakery}>
                 <Popup><span className="font-bold">The Chocolate Mine Store</span></Popup>
@@ -403,14 +443,6 @@ const OrderTracking = () => {
               <Marker position={userPos} icon={icons.user}>
                 <Popup><span className="font-bold">Your Location</span></Popup>
               </Marker>
-
-              <Polyline
-                positions={[SHOP_POS, ...(status === 2 && !isCancelled ? [riderPos] : []), userPos]}
-                color={isCancelled ? '#D32F2F' : 'var(--primary)'}
-                weight={3}
-                dashArray="8, 10"
-                opacity={0.6}
-              />
             </MapContainer>
 
             {/* Floating ETA Panel - Auto hides */}

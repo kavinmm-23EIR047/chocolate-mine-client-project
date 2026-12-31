@@ -119,8 +119,13 @@ export const calculateDistanceKm = (lat1, lon1, lat2, lon2) => {
   return R * c;
 };
 
-/** Return driving-route distance in km, using OSRM with a Haversine road-factor fallback. */
-export const calculateDrivingDistanceKm = async (lat, lng) => {
+const routeCache = new Map();
+
+/**
+ * Fetch real driving route geometry, distance (km), and duration (min) from OSRM.
+ * Falls back gracefully to a smooth Haversine-adjusted estimate if OSRM is unreachable.
+ */
+export const fetchDrivingRoute = async (lat, lng) => {
   const targetLat = Number(lat);
   const targetLng = Number(lng);
   if (!Number.isFinite(targetLat) || !Number.isFinite(targetLng) || targetLat === 0 || targetLng === 0) {
@@ -128,23 +133,72 @@ export const calculateDrivingDistanceKm = async (lat, lng) => {
   }
 
   const straightLineKm = calculateDistanceKm(SHOP_LAT, SHOP_LNG, targetLat, targetLng);
-  if (straightLineKm === 0) return 0;
+  if (straightLineKm === 0) {
+    return {
+      distanceKm: 0,
+      durationMin: 0,
+      coordinates: [[SHOP_LAT, SHOP_LNG]],
+      isFallback: false
+    };
+  }
+
+  const cacheKey = `${targetLat.toFixed(4)},${targetLng.toFixed(4)}`;
+  if (routeCache.has(cacheKey)) {
+    return routeCache.get(cacheKey);
+  }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
+  const timeout = setTimeout(() => controller.abort(), 5500);
   try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${SHOP_LNG},${SHOP_LAT};${targetLng},${targetLat}?overview=false&steps=false`;
+    const url = `https://router.project-osrm.org/route/v1/driving/${SHOP_LNG},${SHOP_LAT};${targetLng},${targetLat}?overview=full&geometries=geojson&steps=false`;
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) throw new Error(`Route lookup HTTP ${response.status}`);
     const data = await response.json();
-    const meters = data?.code === 'Ok' ? Number(data.routes?.[0]?.distance) : NaN;
-    if (!Number.isFinite(meters) || meters < 0) throw new Error('No drivable route was found.');
-    return meters / 1000;
+    const route = data?.code === 'Ok' ? data.routes?.[0] : null;
+    const meters = Number(route?.distance);
+    const seconds = Number(route?.duration);
+    const rawCoords = route?.geometry?.coordinates;
+
+    if (!Number.isFinite(meters) || meters < 0) {
+      throw new Error('No drivable route was found.');
+    }
+
+    const coordinates = Array.isArray(rawCoords) && rawCoords.length >= 2
+      ? rawCoords.map(([cLng, cLat]) => [cLat, cLng])
+      : [[SHOP_LAT, SHOP_LNG], [targetLat, targetLng]];
+
+    const result = {
+      distanceKm: meters / 1000,
+      durationMin: Number.isFinite(seconds) && seconds > 0
+        ? Math.max(1, Math.round(seconds / 60))
+        : Math.max(3, Math.round((meters / 1000) * 3.5)),
+      coordinates,
+      isFallback: false
+    };
+
+    if (routeCache.size > 40) {
+      const oldestKey = routeCache.keys().next().value;
+      routeCache.delete(oldestKey);
+    }
+    routeCache.set(cacheKey, result);
+    return result;
   } catch {
-    return Math.round(straightLineKm * 1.25 * 100) / 100;
+    const fallbackKm = Math.round(straightLineKm * 1.25 * 100) / 100;
+    return {
+      distanceKm: fallbackKm,
+      durationMin: Math.max(3, Math.round(fallbackKm * 3.5)),
+      coordinates: [[SHOP_LAT, SHOP_LNG], [targetLat, targetLng]],
+      isFallback: true
+    };
   } finally {
     clearTimeout(timeout);
   }
+};
+
+/** Return driving-route distance in km, using OSRM with a Haversine road-factor fallback. */
+export const calculateDrivingDistanceKm = async (lat, lng) => {
+  const route = await fetchDrivingRoute(lat, lng);
+  return route.distanceKm;
 };
 
 export const calculateDeliveryFee = (distanceKm) => {

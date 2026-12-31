@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { MapContainer, TileLayer, Marker, useMapEvents, Circle, Tooltip } from 'react-leaflet';
+import { MapContainer, Marker, useMapEvents, Circle, Tooltip } from 'react-leaflet';
 import { 
-  Search, X, Check, Loader2, AlertCircle, RotateCcw, Store, MapPin, ChevronLeft, ChevronRight, Plus, Minus, ArrowLeft, LocateFixed
+  Search, X, Check, Loader2, AlertCircle, RotateCcw, Store, MapPin, ChevronLeft, ChevronRight, Plus, Minus, ArrowLeft, LocateFixed, Route
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import 'leaflet/dist/leaflet.css';
@@ -10,6 +10,8 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
+import GoogleStyleMapLayer from './map/GoogleStyleMapLayer';
+import AnimatedDeliveryRoute from './map/AnimatedDeliveryRoute';
 import { 
   POPULAR_COIMBATORE_AREAS, 
   COIMBATORE_PINCODES,
@@ -18,7 +20,7 @@ import {
   lookupPincode, 
   isNearShop, 
   calculateDistanceKm, 
-  calculateDrivingDistanceKm,
+  fetchDrivingRoute,
   calculateDeliveryFee,
   SHOP_LAT, 
   SHOP_LNG, 
@@ -38,12 +40,12 @@ L.Marker.prototype.options.icon = DefaultIcon;
 const shopDivIcon = L.divIcon({
   className: 'custom-bakery-poi-icon',
   html: `
-    <div style="display: flex; flex-direction: column; align-items: center; pointer-events: auto; transform: translate(-50%, -100%);">
-      <div style="background: #24120b; color: #fde047; padding: 3px 9px; border-radius: 9999px; font-size: 11px; font-weight: 600; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,0.5); border: 1.5px solid #eab308; margin-bottom: 3px; display: flex; align-items: center; gap: 5px; font-family: system-ui, sans-serif;">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fde047" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
-        <span>The Chocolate Mine (Shop)</span>
+    <div style="position: relative; width: max-content; display: flex; flex-direction: column; align-items: center; pointer-events: auto; transform: translate(-50%, -100%);">
+      <div style="background: #24120b; color: #fde047; padding: 3px 8px; border-radius: 9999px; font-size: 10.5px; font-weight: 600; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,0.45); border: 1.5px solid #eab308; margin-bottom: 3px; display: flex; align-items: center; gap: 4px; font-family: system-ui, sans-serif;">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fde047" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; max-width: none;"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
+        <span>Chocolate Mine</span>
       </div>
-      <svg width="28" height="36" viewBox="0 0 26 34" fill="none">
+      <svg width="26" height="34" viewBox="0 0 26 34" fill="none" style="flex-shrink: 0; max-width: none; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
         <path d="M13 0C5.82 0 0 5.82 0 13C0 22.75 13 34 13 34S26 22.75 26 13C26 5.82 20.18 0 13 0Z" fill="#D97706"/>
         <circle cx="13" cy="13" r="8.5" fill="#FFFFFF"/>
         <path d="M8.5 10.5h9v1.5h-9zm1 2.5h7v4h-7z" fill="#D97706"/>
@@ -170,8 +172,11 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [isLocatingUser, setIsLocatingUser] = useState(false);
   const [distance, setDistance] = useState(null);
+  const [routeDurationMin, setRouteDurationMin] = useState(null);
+  const [routeCoords, setRouteCoords] = useState([]);
   const [isCalculatingRoute, setIsCalculatingRoute] = useState(false);
   const [routeError, setRouteError] = useState('');
+  const hasFramedInitialRouteRef = useRef(false);
 
   // Address Information
   const [addressDetails, setAddressDetails] = useState(() => formatAddressDetails(null, startingPos.lat, startingPos.lng));
@@ -192,30 +197,72 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
     let cancelled = false;
     if (isAtShop) {
       setDistance(0);
+      setRouteDurationMin(0);
+      setRouteCoords([]);
       setIsCalculatingRoute(false);
       setRouteError('');
       return undefined;
     }
 
     setDistance(null);
+    setRouteDurationMin(null);
     setIsCalculatingRoute(true);
     setRouteError('');
     const timer = setTimeout(async () => {
       try {
-        const routeDistance = await calculateDrivingDistanceKm(position?.lat, position?.lng);
-        if (!cancelled) setDistance(routeDistance);
+        const route = await fetchDrivingRoute(position?.lat, position?.lng);
+        if (!cancelled) {
+          setDistance(route.distanceKm);
+          setRouteDurationMin(route.durationMin);
+          setRouteCoords(Array.isArray(route.coordinates) ? route.coordinates : []);
+        }
       } catch {
-        if (!cancelled) setRouteError('Unable to calculate the driving route. Please try again.');
+        if (!cancelled) {
+          setRouteCoords([]);
+          setRouteError('Unable to calculate the driving route. Please try again.');
+        }
       } finally {
         if (!cancelled) setIsCalculatingRoute(false);
       }
-    }, 350);
+    }, 320);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
   }, [position, isAtShop]);
+
+  // Fit full Shop -> Destination animated route nicely on initial open
+  const fitFullRoute = useCallback((coordsOverride) => {
+    if (!mapInstance) return;
+    const pts = Array.isArray(coordsOverride) && coordsOverride.length >= 2
+      ? coordsOverride
+      : [
+          [SHOP_LAT, SHOP_LNG],
+          [position.lat, position.lng]
+        ];
+    if (pts.length < 2) return;
+    try {
+      const bounds = L.latLngBounds(pts);
+      mapInstance.fitBounds(bounds, {
+        paddingTopLeft: [82, 92],
+        paddingBottomRight: [82, 108],
+        maxZoom: 15,
+        animate: true,
+        duration: 0.7
+      });
+    } catch {
+      // Ignore if map not ready
+    }
+  }, [mapInstance, position.lat, position.lng]);
+
+  useEffect(() => {
+    if (!mapInstance || hasFramedInitialRouteRef.current || isAtShop) return;
+    if (routeCoords.length >= 2) {
+      hasFramedInitialRouteRef.current = true;
+      fitFullRoute(routeCoords);
+    }
+  }, [mapInstance, routeCoords, isAtShop, fitFullRoute]);
 
   // Reverse Geocoding Function
   const fetchAddressForCoords = useCallback(async (lat, lng) => {
@@ -226,7 +273,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
         return;
       }
 
-      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=en`);
       const data = await res.json();
       if (data && data.address) {
         setAddressDetails(formatAddressDetails(data, lat, lng));
@@ -333,7 +380,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
         setIsLoadingOnlineSearch(true);
         try {
           const q = searchQuery.trim();
-          const searchUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q + ', Coimbatore, Tamil Nadu')}&limit=8&addressdetails=1&countrycodes=in&viewbox=76.75,10.80,77.25,11.25&bounded=0`;
+          const searchUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q + ', Coimbatore, Tamil Nadu')}&limit=8&addressdetails=1&countrycodes=in&accept-language=en&viewbox=76.75,10.80,77.25,11.25&bounded=0`;
           const res = await fetch(searchUrl);
           const data = await res.json();
 
@@ -636,10 +683,7 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
             zoomControl={false}
             style={{ height: '100%', width: '100%', touchAction: 'pan-x pan-y' }}
           >
-            <TileLayer
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            />
+            <GoogleStyleMapLayer />
 
             {/* Delivery 25 KM Zone Circle Boundary */}
             <Circle
@@ -648,11 +692,28 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
               pathOptions={{
                 color: '#d97706',
                 fillColor: '#fef3c7',
-                fillOpacity: 0.05,
-                weight: 2,
+                fillOpacity: 0.03,
+                weight: 1.5,
+                opacity: 0.5,
                 dashArray: '6, 8'
               }}
             />
+
+            {/* Animated Google-Maps-Style Road Route (Shop -> Destination) */}
+            {!isAtShop && (
+              <AnimatedDeliveryRoute
+                origin={[SHOP_LAT, SHOP_LNG]}
+                destination={[position.lat, position.lng]}
+                coordinates={routeCoords}
+                distanceKm={distance}
+                durationMin={routeDurationMin}
+                isCalculating={isCalculatingRoute}
+                isOutOfRadius={isOutOfRadius}
+                paused={isMapMoving}
+                showInfoBadge
+                showCourier
+              />
+            )}
 
             {/* Bakery Shop Marker */}
             <Marker position={[SHOP_LAT, SHOP_LNG]} icon={shopDivIcon}>
@@ -722,9 +783,16 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
           </div>
         </div>
 
-        {/* Ground Shadow Dot */}
+        {/* Ground Shadow Dot + Settle Ripple */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[399] flex items-center justify-center">
-          <div className={`rounded-full bg-black/45 blur-[1px] transition-all duration-200 ${isMapMoving ? 'w-3 h-1.5 opacity-20 scale-75' : 'w-4 h-2 sm:w-5 sm:h-2.5 opacity-60 scale-100'}`} />
+          {!isMapMoving && !isAtShop && (
+            <div
+              className={`dest-pin-ripple absolute top-1/2 left-1/2 w-6 h-6 rounded-full border-2 ${
+                isOutOfRadius ? 'border-red-500/70' : 'border-[#4285f4]/70'
+              }`}
+            />
+          )}
+          <div className={`rounded-full bg-black/40 blur-[1px] transition-all duration-200 ${isMapMoving ? 'w-3 h-1.5 opacity-20 scale-75' : 'w-4 h-2 sm:w-5 sm:h-2.5 opacity-55 scale-100'}`} />
         </div>
 
         {/* Bottom-Left GPS Pill ("Use My Location" — clear, always visible on every screen size) */}
@@ -743,6 +811,18 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
             )}
             <span>Use My Location</span>
           </button>
+
+          {!isAtShop && (
+            <button
+              type="button"
+              onClick={() => fitFullRoute(routeCoords)}
+              className="group touch-compact h-10 sm:h-11 px-3 rounded-full bg-[var(--card)]/95 dark:bg-[#24120B]/95 text-[var(--foreground)] dark:text-[#F2EADF] hover:bg-[#4285f4] hover:text-white border border-[var(--border)] dark:border-[#522918] shadow-xl flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer"
+              title="Show full delivery route from shop"
+            >
+              <Route size={15} className="text-[#4285f4] group-hover:text-white transition-colors" />
+              <span className="hidden md:inline">View Route</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -812,7 +892,12 @@ const MapSelector = ({ initialPosition, initialPincode, onSelect, onClose }) => 
 
             <div className="text-right">
               <span className={`text-xs sm:text-sm font-bold ${isOutOfRadius ? 'text-red-500' : isAtShop ? 'text-amber-600' : 'text-[var(--heading)] dark:text-[#E6B25A]'}`}>
-                {isAtShop ? 'Shop (0.0 km)' : isCalculatingRoute ? 'Calculating route…' : routeError || `${distance?.toFixed(1)} km • ₹${deliveryFee} Delivery`}
+                {isAtShop
+                  ? 'Shop (0.0 km)'
+                  : isCalculatingRoute
+                  ? 'Calculating route…'
+                  : routeError ||
+                    `${distance?.toFixed(1)} km${routeDurationMin ? ` • ~${routeDurationMin} min` : ''} • ₹${deliveryFee} Delivery`}
               </span>
             </div>
           </div>
